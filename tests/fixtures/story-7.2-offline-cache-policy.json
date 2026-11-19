@@ -1,0 +1,118 @@
+{
+  "fixture_set": "story-7.2-offline-cache-policy",
+  "scope": "Synthetic authoring examples only; this file defines no runtime policy.",
+  "sources": {
+    "story_7_2_scope": "The service worker caches the app shell and verified public model assets and never an authenticated response.",
+    "story_7_2_ac_4": "No authenticated response is ever cached, and no private bytes remain in cache after sign-out.",
+    "story_7_2_ar_23": "Sign-out clears private stores; Account switching never transfers drafts."
+  },
+  "cases": [
+    {
+      "case_id": "public-shell-eligible",
+      "request": {
+        "resource_class": "public app shell",
+        "method": "GET",
+        "synthetic_url": "https://cache-policy.invalid/app-shell"
+      },
+      "expected": {
+        "cache_disposition": "eligible_under_future_public_allowlist",
+        "private_reusable_entry_produced": false
+      },
+      "basis": ["Story 7.2 Scope", "Story 7.2 AC-4"]
+    },
+    {
+      "case_id": "authenticated-html-denied",
+      "request": {
+        "resource_class": "authenticated HTML",
+        "method": "GET",
+        "synthetic_url": "https://cache-policy.invalid/account/page"
+      },
+      "expected": {
+        "cache_disposition": "denied",
+        "private_reusable_entry_produced": false,
+        "private_bytes_remain_after_sign_out": false
+      },
+      "basis": ["Story 7.2 AC-4"]
+    },
+    {
+      "case_id": "account-response-denied",
+      "request": {
+        "resource_class": "Account response",
+        "method": "GET",
+        "synthetic_url": "https://cache-policy.invalid/account/summary"
+      },
+      "expected": {
+        "cache_disposition": "denied",
+        "private_reusable_entry_produced": false,
+        "private_bytes_remain_after_sign_out": false
+      },
+      "basis": ["Story 7.2 AC-4", "Story 7.2 AR-23"]
+    },
+    {
+      "case_id": "session-response-denied",
+      "request": {
+        "resource_class": "session response",
+        "method": "GET",
+        "synthetic_url": "https://cache-policy.invalid/session/state"
+      },
+      "expected": {
+        "cache_disposition": "denied",
+        "private_reusable_entry_produced": false,
+        "private_bytes_remain_after_sign_out": false
+      },
+      "basis": ["Story 7.2 AC-4", "Story 7.2 AR-23"]
+    },
+    {
+      "case_id": "api-response-denied",
+      "request": {
+        "resource_class": "authenticated API response",
+        "method": "GET",
+        "synthetic_url": "https://cache-policy.invalid/api/private-record"
+      },
+      "expected": {
+        "cache_disposition": "denied",
+        "private_reusable_entry_produced": false,
+        "private_bytes_remain_after_sign_out": false
+      },
+      "basis": ["Story 7.2 AC-4", "Story 7.2 AR-23"]
+    },
+    {
+      "case_id": "private-gateway-ticket-response-denied",
+      "request": {
+        "resource_class": "private gateway-ticket response",
+        "method": "GET",
+        "synthetic_url": "https://cache-policy.invalid/gateway/ticket"
+      },
+      "expected": {
+        "cache_disposition": "denied",
+        "private_reusable_entry_produced": false,
+        "private_bytes_remain_after_sign_out": false
+      },
+      "basis": ["Story 7.2 AC-4", "Story 7.2 AR-23"]
+    },
+    {
+      "case_id": "same-private-url-across-sessions-not-reused",
+      "request": {
+        "resource_class": "authenticated API response",
+        "method": "GET",
+        "synthetic_url": "https://cache-policy.invalid/api/private-record"
+      },
+      "sessions": [
+        {
+          "session_label": "synthetic-session-a",
+          "expected_private_reusable_cache_entry": false
+        },
+        {
+          "session_label": "synthetic-session-b",
+          "expected_private_reusable_cache_entry": false
+        }
+      ],
+      "expected": {
+        "cache_disposition": "denied",
+        "private_reusable_entry_produced": false
+      },
+      "basis": ["Story 7.2 AC-4", "Story 7.2 AR-23"]
+    }
+  ],
+  "gaps": []
+}
