@@ -159,6 +159,7 @@ describe('through the REST API', () => {
     get_project: {p_account_id: victim.accountId, p_epoch: 1, p_project_id: randomUUID()},
     guard_operation: {p_account_id: victim.accountId, p_epoch: 1},
     guard_target: {p_account_id: victim.accountId, p_epoch: 1, p_kind: 'project', p_target_id: randomUUID()},
+    invitation_protection_ready: {},
     issue_csrf: {p_user_id: victim.user.id, p_session_id: victim.sessionId, p_csrf_hash: codeHash()},
     issue_grant: {p_user_id: victim.user.id, p_session_id: victim.sessionId},
     issue_invitation: {p_code_hash: codeHash(), p_kind: 'general', p_label: null, p_actor: 'seed', p_replace: true},
@@ -181,6 +182,8 @@ describe('through the REST API', () => {
     record_alarm_notice: {p_alarm_id: randomUUID(), p_outcome: 'sent'},
     record_heartbeat: {p_kid: 'isolation-test', p_jti: 'AAAAAAAAAAAAAAAAAAAAAA'},
     record_invitation_refusal: {p_user_id: victim.user.id, p_action: 'invitation.denied', p_invitation_id: null},
+    // Keep the body invalid so an accidental execute grant cannot write audit state.
+    record_protected_invitation_attempt: {p_actor: null, p_action: 'invalid', p_invitation_id: null},
     // Story 2.2: saving the ordered pictures of a request for an Account (a Project is born at the first save), and releasing uploads that were never saved.
     record_picture_set: {p_account_id: victim.accountId, p_epoch: 1, p_command_id: randomUUID(), p_project_id: null, p_title: 'Created by another Account', p_upload_ids: [randomUUID()]},
     // Story 2.3: the review of the pictures of a Project of another Account (the images argument is jsonb: one picture, one upload that is nobody's).
@@ -294,20 +297,37 @@ describe('through the REST API', () => {
     expect(Object.keys(bodiesAgainst(b)).map((key) => key.split('#')[0]).sort()).toEqual(rows.map((row) => row.name));
   });
 
+  async function protectedInvitationAuditCounts() {
+    const {rows} = await db.query(`
+      select action, count(*) as count
+      from identity.audit_events
+      where action in ('invitation.issue_protected', 'invitation.revoke_protected')
+      group by action
+      order by action
+    `);
+    return rows;
+  }
+
   it('refuses every api function to the other Account\'s token and to anon, even with the other Account\'s IDs, with a database permission error and no data', async () => {
     const before = [await stateOf(a), await stateOf(b)];
-    for (const [attacker, victim] of [[a, b], [b, a]] as const) {
-      for (const [label, token] of [['the other Account\'s token', tokenFor(attacker)], ['an anon token', tokenFor(null, 'anon')], ['the anon key', stack.anonKey]] as const) {
-        for (const [name, body] of Object.entries(bodiesAgainst(victim))) {
-          const response = await rpc(token, name.split('#')[0], body);
-          const text = await response.text();
-          expect(response.status, `${label} calls api.${name}`).toBeGreaterThanOrEqual(401);
-          expect(response.status).toBeLessThan(500);
-          // 42501 proves the request ran as that role and was refused by the database, not by a bad request.
-          expect(JSON.parse(text).code, `${label} calls api.${name}`).toBe('42501');
-          for (const secret of [victim.user.id, victim.accountId, victim.workspaceId, victim.sessionId, victim.csrfHash, victim.codeHash, victim.user.email]) expect(text).not.toContain(secret);
+    const auditBefore = await protectedInvitationAuditCounts();
+    try {
+      for (const [attacker, victim] of [[a, b], [b, a]] as const) {
+        for (const [label, token] of [['the other Account\'s token', tokenFor(attacker)], ['an anon token', tokenFor(null, 'anon')], ['the anon key', stack.anonKey]] as const) {
+          for (const [name, body] of Object.entries(bodiesAgainst(victim))) {
+            const response = await rpc(token, name.split('#')[0], body);
+            const text = await response.text();
+            expect(response.status).toBeLessThan(500);
+            // Check SQLSTATE before the HTTP lower bound so an invalid-argument response fails here.
+            expect(JSON.parse(text).code, `${label} calls api.${name}`).toBe('42501');
+            expect(response.status, `${label} calls api.${name}`).toBeGreaterThanOrEqual(401);
+            for (const secret of [victim.user.id, victim.accountId, victim.workspaceId, victim.sessionId, victim.csrfHash, victim.codeHash, victim.user.email]) expect(text).not.toContain(secret);
+          }
         }
       }
+    } finally {
+      // Check for audit writes even when a permission assertion fails.
+      expect.soft(await protectedInvitationAuditCounts()).toEqual(auditBefore);
     }
     // Refused is not enough: nothing of either Account changed.
     expect([await stateOf(a), await stateOf(b)]).toEqual(before);
