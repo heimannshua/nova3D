@@ -1,0 +1,30 @@
+{
+  "synthetic": true,
+  "target_model_revision": "model-rev-17",
+  "cases": [
+    {
+      "case_id": "current-canonical-manufacturing-mesh",
+      "label": "synthetic current canonical manufacturing mesh",
+      "artifact_kind": "canonical_manufacturing_mesh",
+      "artifact_model_revision": "model-rev-17",
+      "eligible_for_validation": true,
+      "eligibility_reason": "Canonical manufacturing mesh matches the current model revision and is eligible to be submitted for structural validation."
+    },
+    {
+      "case_id": "current-revision-preview-derivative",
+      "label": "synthetic preview derivative tagged with current revision",
+      "artifact_kind": "preview_derivative",
+      "artifact_model_revision": "model-rev-17",
+      "eligible_for_validation": false,
+      "eligibility_reason": "A preview derivative cannot substitute for the canonical manufacturing mesh, even when tagged with the current model revision."
+    },
+    {
+      "case_id": "stale-revision-canonical-mesh",
+      "label": "synthetic canonical manufacturing mesh from stale revision",
+      "artifact_kind": "canonical_manufacturing_mesh",
+      "artifact_model_revision": "model-rev-16",
+      "eligible_for_validation": false,
+      "eligibility_reason": "A canonical manufacturing mesh from a stale model revision cannot stand in for the current revision."
+    }
+  ]
+}
