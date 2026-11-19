@@ -312,6 +312,11 @@ describe('through the REST API', () => {
     const before = [await stateOf(a), await stateOf(b)];
     const auditBefore = await protectedInvitationAuditCounts();
     try {
+      // Verify the database grant directly, independently of the REST denial.
+      for (const signature of ['api.invitation_protection_ready()', 'api.record_protected_invitation_attempt(text,text,uuid)']) {
+        const {rows} = await db.query(`select has_function_privilege('authenticated', $1::regprocedure::oid, 'execute') as can`, [signature]);
+        expect.soft(rows[0].can, `authenticated EXECUTE on ${signature}`).toBe(false);
+      }
       for (const [attacker, victim] of [[a, b], [b, a]] as const) {
         for (const [label, token] of [['the other Account\'s token', tokenFor(attacker)], ['an anon token', tokenFor(null, 'anon')], ['the anon key', stack.anonKey]] as const) {
           for (const [name, body] of Object.entries(bodiesAgainst(victim))) {
