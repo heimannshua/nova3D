@@ -1,0 +1,32 @@
+{
+  "source": {
+    "story": "2.10",
+    "acceptanceCriteria": ["AC-1", "AC-3"]
+  },
+  "cases": [
+    {
+      "id": "recipient-sees-own-notification",
+      "eventLabel": "story-2-7-test-workload-event",
+      "recipientLabel": "account-a-owner",
+      "viewerLabel": "account-a-owner",
+      "expectedVisibleSet": ["notification-story-2-7-example"],
+      "context": "AC-1 specifies one durable notification per recipient/event."
+    },
+    {
+      "id": "different-account-sees-no-foreign-notification",
+      "eventLabel": "story-2-7-test-workload-event",
+      "recipientLabel": "account-a-owner",
+      "viewerLabel": "account-b-owner",
+      "expectedVisibleSet": [],
+      "context": "AC-1 scopes history per recipient; AC-3 requires an unavailable state for a foreign target."
+    },
+    {
+      "id": "empty-history-has-empty-visible-set",
+      "eventLabel": null,
+      "recipientLabel": "account-c-owner",
+      "viewerLabel": "account-c-owner",
+      "expectedVisibleSet": [],
+      "context": "AC-3 names the empty state as a state that renders."
+    }
+  ]
+}
