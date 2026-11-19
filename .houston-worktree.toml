@@ -1,2 +1,5 @@
 [code_intel]
 backend = "serena"
+
+[ruling_gate]
+register = "docs/ruling-promotions.toml"
