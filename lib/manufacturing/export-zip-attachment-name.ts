@@ -16,7 +16,12 @@ export function formatExportZipAttachmentName(
     typeof subjectSlug === "string"
       ? /^[a-z0-9]+(?:-[a-z0-9]+)*$/.exec(subjectSlug)
       : null;
-  const slug = slugMatch?.[0] === subjectSlug ? subjectSlug : "model";
+  const slug =
+    typeof subjectSlug === "string" &&
+    subjectSlug.length > 0 &&
+    slugMatch?.[0] === subjectSlug
+      ? subjectSlug
+      : "model";
 
   return `${slug}-v${version}.zip`;
 }
