@@ -1,0 +1,53 @@
+{
+  "edition": {
+    "id": "synthetic-folding-note-edition-1",
+    "original": {
+      "language": "he",
+      "direction": "rtl",
+      "anchorId": "folding-note-original-he",
+      "counterpartAnchorId": "folding-note-translation-en",
+      "text": "קפלו את הדגם לאורך קו <א> & חברו את שני הקצוות."
+    },
+    "translation": {
+      "language": "en",
+      "direction": "ltr",
+      "anchorId": "folding-note-translation-en",
+      "counterpartAnchorId": "folding-note-original-he",
+      "text": "Fold the model along line <A> & join the two ends.",
+      "explanation": "The angle brackets identify the fold line."
+    },
+    "attribution": {
+      "editionId": "synthetic-folding-note-edition-1",
+      "title": "Folding note",
+      "creator": "Synthetic fixture author",
+      "license": "CC0-1.0"
+    }
+  },
+  "expected": {
+    "sectionOrder": ["original", "translation", "attribution"],
+    "original": {
+      "language": "he",
+      "direction": "rtl",
+      "visibleText": "קפלו את הדגם לאורך קו <א> & חברו את שני הקצוות."
+    },
+    "translation": {
+      "language": "en",
+      "direction": "ltr",
+      "visibleText": "Fold the model along line <A> & join the two ends.",
+      "visibleExplanation": "The angle brackets identify the fold line."
+    },
+    "attributionEditionId": "synthetic-folding-note-edition-1"
+  },
+  "invalidCases": [
+    {
+      "id": "missing-reciprocal-anchor",
+      "editionPatch": [{"op": "remove", "path": "/translation/anchorId"}],
+      "expectedIssue": "The Hebrew original points to a missing English translation anchor."
+    },
+    {
+      "id": "missing-edition-attribution",
+      "editionPatch": [{"op": "remove", "path": "/attribution"}],
+      "expectedIssue": "The edition is missing its required attribution."
+    }
+  ]
+}
