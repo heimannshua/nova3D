@@ -36,6 +36,7 @@ describe('fixed orientation print scale', () => {
 
   it.each([
     {alreadyOrientedExtentMicrometers: [1, 2] as number[], cubeEdgeMicrometers: 102_000, marginMicrometersPerSide: 1_000},
+    {alreadyOrientedExtentMicrometers: [1, , 3] as number[], cubeEdgeMicrometers: 102_000, marginMicrometersPerSide: 1_000},
     {alreadyOrientedExtentMicrometers: [1, 2, 3] as number[], cubeEdgeMicrometers: 0, marginMicrometersPerSide: 1_000},
     {alreadyOrientedExtentMicrometers: [1, 2, 3] as number[], cubeEdgeMicrometers: 102_000, marginMicrometersPerSide: 0},
     {alreadyOrientedExtentMicrometers: [1, 2, 3] as number[], cubeEdgeMicrometers: 102_000, marginMicrometersPerSide: 1.5},

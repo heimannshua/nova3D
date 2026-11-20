@@ -28,6 +28,9 @@ export function fixedOrientationPrintScale(
   if (
     !Array.isArray(alreadyOrientedExtentMicrometers)
     || alreadyOrientedExtentMicrometers.length !== 3
+    || !Object.hasOwn(alreadyOrientedExtentMicrometers, 0)
+    || !Object.hasOwn(alreadyOrientedExtentMicrometers, 1)
+    || !Object.hasOwn(alreadyOrientedExtentMicrometers, 2)
     || !alreadyOrientedExtentMicrometers.every(isPositiveSafeInteger)
     || !isPositiveSafeInteger(cubeEdgeMicrometers)
     || !isPositiveSafeInteger(marginMicrometersPerSide)
