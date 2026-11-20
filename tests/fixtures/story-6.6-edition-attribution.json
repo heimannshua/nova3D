@@ -1,0 +1,112 @@
+{
+  "story": "6.6",
+  "cases": [
+    {
+      "id": "same-edition-metadata-resolves",
+      "input": {
+        "manifestId": "manifest-synthetic-a",
+        "citedEdition": {
+          "id": "edition-synthetic-1",
+          "version": "v1",
+          "manifestId": "manifest-synthetic-a"
+        },
+        "edition": {
+          "id": "edition-synthetic-1",
+          "version": "v1",
+          "manifestId": "manifest-synthetic-a",
+          "attribution": {
+            "manifestId": "manifest-synthetic-a",
+            "licenseIdentifier": "license-synthetic-1",
+            "licenseLink": "https://example.test/licenses/synthetic-1",
+            "requiredAttribution": "Attribution for synthetic edition 1",
+            "sourceUrl": "https://example.test/editions/synthetic-1"
+          }
+        }
+      },
+      "expected": {
+        "referenceComplete": true,
+        "reason": "edition identity and attribution metadata resolve from the same manifest"
+      }
+    },
+    {
+      "id": "same-edition-label-different-version",
+      "input": {
+        "manifestId": "manifest-synthetic-a",
+        "citedEdition": {
+          "id": "edition-synthetic-1",
+          "version": "v2",
+          "manifestId": "manifest-synthetic-a"
+        },
+        "edition": {
+          "id": "edition-synthetic-1",
+          "version": "v1",
+          "manifestId": "manifest-synthetic-a",
+          "attribution": {
+            "manifestId": "manifest-synthetic-a",
+            "licenseIdentifier": "license-synthetic-1",
+            "licenseLink": "https://example.test/licenses/synthetic-1",
+            "requiredAttribution": "Attribution for synthetic edition 1",
+            "sourceUrl": "https://example.test/editions/synthetic-1"
+          }
+        }
+      },
+      "expected": {
+        "referenceComplete": false,
+        "reason": "cited edition version does not match the version in the manifest"
+      }
+    },
+    {
+      "id": "attribution-only-in-second-manifest",
+      "input": {
+        "manifestId": "manifest-synthetic-a",
+        "citedEdition": {
+          "id": "edition-synthetic-1",
+          "version": "v1",
+          "manifestId": "manifest-synthetic-a"
+        },
+        "edition": {
+          "id": "edition-synthetic-1",
+          "version": "v1",
+          "manifestId": "manifest-synthetic-a",
+          "attribution": {
+            "manifestId": "manifest-synthetic-b",
+            "licenseIdentifier": "license-synthetic-1",
+            "licenseLink": "https://example.test/licenses/synthetic-1",
+            "requiredAttribution": "Attribution for synthetic edition 1",
+            "sourceUrl": "https://example.test/editions/synthetic-1"
+          }
+        }
+      },
+      "expected": {
+        "referenceComplete": false,
+        "reason": "attribution metadata belongs to a different manifest"
+      }
+    },
+    {
+      "id": "missing-license-identifier",
+      "input": {
+        "manifestId": "manifest-synthetic-a",
+        "citedEdition": {
+          "id": "edition-synthetic-1",
+          "version": "v1",
+          "manifestId": "manifest-synthetic-a"
+        },
+        "edition": {
+          "id": "edition-synthetic-1",
+          "version": "v1",
+          "manifestId": "manifest-synthetic-a",
+          "attribution": {
+            "manifestId": "manifest-synthetic-a",
+            "licenseLink": "https://example.test/licenses/synthetic-1",
+            "requiredAttribution": "Attribution for synthetic edition 1",
+            "sourceUrl": "https://example.test/editions/synthetic-1"
+          }
+        }
+      },
+      "expected": {
+        "referenceComplete": false,
+        "reason": "required license identifier is missing"
+      }
+    }
+  ]
+}
