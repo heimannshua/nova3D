@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "units": "micrometers",
+  "defaultMarginMicrometersPerSide": 1000,
+  "cases": [
+    {
+      "id": "exact-fit",
+      "input": {
+        "alreadyOrientedExtentMicrometers": [100000, 64000, 32000],
+        "cubeEdgeMicrometers": 102000
+      },
+      "expected": {
+        "kind": "scale",
+        "numerator": "1",
+        "denominator": "1"
+      }
+    },
+    {
+      "id": "maximal-oriented-extent-150000",
+      "input": {
+        "alreadyOrientedExtentMicrometers": [150000, 90000, 45000],
+        "cubeEdgeMicrometers": 102000
+      },
+      "expected": {
+        "kind": "scale",
+        "numerator": "2",
+        "denominator": "3"
+      }
+    },
+    {
+      "id": "zero-extent",
+      "input": {
+        "alreadyOrientedExtentMicrometers": [0, 64000, 32000],
+        "cubeEdgeMicrometers": 102000
+      },
+      "expected": {
+        "kind": "rejected"
+      }
+    },
+    {
+      "id": "negative-extent",
+      "input": {
+        "alreadyOrientedExtentMicrometers": [100000, -1, 32000],
+        "cubeEdgeMicrometers": 102000
+      },
+      "expected": {
+        "kind": "rejected"
+      }
+    },
+    {
+      "id": "zero-interior",
+      "input": {
+        "alreadyOrientedExtentMicrometers": [100000, 64000, 32000],
+        "cubeEdgeMicrometers": 2000
+      },
+      "expected": {
+        "kind": "rejected"
+      }
+    },
+    {
+      "id": "negative-interior",
+      "input": {
+        "alreadyOrientedExtentMicrometers": [100000, 64000, 32000],
+        "cubeEdgeMicrometers": 1999
+      },
+      "expected": {
+        "kind": "rejected"
+      }
+    }
+  ]
+}
