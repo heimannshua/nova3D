@@ -12,11 +12,11 @@ export function formatExportZipAttachmentName(
     return null;
   }
 
-  const slug =
-    typeof subjectSlug === "string" &&
-    /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(subjectSlug)
-      ? subjectSlug
-      : "model";
+  const slugMatch =
+    typeof subjectSlug === "string"
+      ? /^[a-z0-9]+(?:-[a-z0-9]+)*$/.exec(subjectSlug)
+      : null;
+  const slug = slugMatch?.[0] === subjectSlug ? subjectSlug : "model";
 
   return `${slug}-v${version}.zip`;
 }
