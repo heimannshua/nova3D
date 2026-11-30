@@ -1,0 +1,30 @@
+{
+  "story": "4.2 generation revision fence",
+  "cases": [
+    {
+      "id": "current-revision",
+      "input": {
+        "approvedPlanMatches": true,
+        "requestedRevision": "rev-1",
+        "currentRevision": "rev-1"
+      },
+      "expected": {
+        "eligibleForFurtherChecks": true
+      }
+    },
+    {
+      "id": "stale-revision",
+      "input": {
+        "approvedPlanMatches": true,
+        "requestedRevision": "rev-1",
+        "currentRevision": "rev-2"
+      },
+      "expected": {
+        "eligibleForFurtherChecks": false,
+        "newVersions": 0,
+        "newManifests": 0,
+        "commitEvents": 0
+      }
+    }
+  ]
+}
