@@ -1,0 +1,128 @@
+{
+  "changedPictureEvidenceSameCommand": {
+    "input": {
+      "currentAccountId": "00000000-0000-4000-8000-000000000001",
+      "currentParentRevisionId": "00000000-0000-4000-8000-000000000005",
+      "evidenceAvailable": true,
+      "intent": {
+        "originalAccountId": "00000000-0000-4000-8000-000000000001",
+        "draftId": "00000000-0000-4000-8000-000000000002",
+        "commandId": "00000000-0000-4000-8000-000000000003",
+        "expectedParentRevisionId": "00000000-0000-4000-8000-000000000004",
+        "meshSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "confirmedPictureSha256s": ["dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"]
+      },
+      "committedReceipt": {
+        "receiptId": "00000000-0000-4000-8000-000000000006",
+        "originalAccountId": "00000000-0000-4000-8000-000000000001",
+        "draftId": "00000000-0000-4000-8000-000000000002",
+        "commandId": "00000000-0000-4000-8000-000000000003",
+        "expectedParentRevisionId": "00000000-0000-4000-8000-000000000004",
+        "meshSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "confirmedPictureSha256s": ["bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]
+      }
+    },
+    "expected": {"kind": "conflict", "reason": "command-reused-with-different-evidence"}
+  },
+  "eligible": {
+    "input": {
+      "currentAccountId": "00000000-0000-4000-8000-000000000001",
+      "currentParentRevisionId": "00000000-0000-4000-8000-000000000004",
+      "evidenceAvailable": true,
+      "intent": {
+        "originalAccountId": "00000000-0000-4000-8000-000000000001",
+        "draftId": "00000000-0000-4000-8000-000000000002",
+        "commandId": "00000000-0000-4000-8000-000000000003",
+        "expectedParentRevisionId": "00000000-0000-4000-8000-000000000004",
+        "meshSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "confirmedPictureSha256s": ["bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"]
+      },
+      "committedReceipt": null
+    },
+    "expected": {"kind": "eligible"}
+  },
+  "exactReplayAfterHeadAdvance": {
+    "input": {
+      "currentAccountId": "00000000-0000-4000-8000-000000000001",
+      "currentParentRevisionId": "00000000-0000-4000-8000-000000000005",
+      "evidenceAvailable": true,
+      "intent": {
+        "originalAccountId": "00000000-0000-4000-8000-000000000001",
+        "draftId": "00000000-0000-4000-8000-000000000002",
+        "commandId": "00000000-0000-4000-8000-000000000003",
+        "expectedParentRevisionId": "00000000-0000-4000-8000-000000000004",
+        "meshSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "confirmedPictureSha256s": ["bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"]
+      },
+      "committedReceipt": {
+        "receiptId": "00000000-0000-4000-8000-000000000006",
+        "originalAccountId": "00000000-0000-4000-8000-000000000001",
+        "draftId": "00000000-0000-4000-8000-000000000002",
+        "commandId": "00000000-0000-4000-8000-000000000003",
+        "expectedParentRevisionId": "00000000-0000-4000-8000-000000000004",
+        "meshSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "confirmedPictureSha256s": ["bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"]
+      }
+    },
+    "expected": {"kind": "replay", "receiptId": "00000000-0000-4000-8000-000000000006"}
+  },
+  "staleParentWithoutReceipt": {
+    "input": {
+      "currentAccountId": "00000000-0000-4000-8000-000000000001",
+      "currentParentRevisionId": "00000000-0000-4000-8000-000000000005",
+      "evidenceAvailable": true,
+      "intent": {
+        "originalAccountId": "00000000-0000-4000-8000-000000000001",
+        "draftId": "00000000-0000-4000-8000-000000000002",
+        "commandId": "00000000-0000-4000-8000-000000000003",
+        "expectedParentRevisionId": "00000000-0000-4000-8000-000000000004",
+        "meshSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "confirmedPictureSha256s": ["bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]
+      },
+      "committedReceipt": null
+    },
+    "expected": {"kind": "conflict", "reason": "parent-diverged"}
+  },
+  "unavailableEvidence": {
+    "input": {
+      "currentAccountId": "00000000-0000-4000-8000-000000000001",
+      "currentParentRevisionId": "00000000-0000-4000-8000-000000000005",
+      "evidenceAvailable": false,
+      "intent": {
+        "originalAccountId": "00000000-0000-4000-8000-000000000001",
+        "draftId": "00000000-0000-4000-8000-000000000002",
+        "commandId": "00000000-0000-4000-8000-000000000003",
+        "expectedParentRevisionId": "00000000-0000-4000-8000-000000000004",
+        "meshSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "confirmedPictureSha256s": ["bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]
+      },
+      "committedReceipt": null
+    },
+    "expected": {"kind": "pending", "reason": "evidence-unavailable"}
+  },
+  "foreignAccountDoesNotExposeReceipt": {
+    "input": {
+      "currentAccountId": "00000000-0000-4000-8000-000000000009",
+      "currentParentRevisionId": "00000000-0000-4000-8000-000000000005",
+      "evidenceAvailable": true,
+      "intent": {
+        "originalAccountId": "00000000-0000-4000-8000-000000000001",
+        "draftId": "00000000-0000-4000-8000-000000000002",
+        "commandId": "00000000-0000-4000-8000-000000000003",
+        "expectedParentRevisionId": "00000000-0000-4000-8000-000000000004",
+        "meshSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "confirmedPictureSha256s": ["bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]
+      },
+      "committedReceipt": {
+        "receiptId": "00000000-0000-4000-8000-000000000006",
+        "originalAccountId": "00000000-0000-4000-8000-000000000001",
+        "draftId": "00000000-0000-4000-8000-000000000002",
+        "commandId": "00000000-0000-4000-8000-000000000003",
+        "expectedParentRevisionId": "00000000-0000-4000-8000-000000000004",
+        "meshSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "confirmedPictureSha256s": ["bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]
+      }
+    },
+    "expected": {"kind": "refused", "reason": "foreign-account"}
+  }
+}
