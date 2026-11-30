@@ -1,0 +1,961 @@
+[
+  {
+    "name": "project active does not unlock a locked account",
+    "state": {
+      "account": {
+        "accountId": "a1",
+        "status": "locked_disabled",
+        "revision": "12",
+        "authorizationEpoch": "40"
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "observation": {
+      "scope": "project",
+      "accountId": "a1",
+      "projectId": "p1",
+      "status": "active",
+      "revision": "99"
+    },
+    "expected": {
+      "account": {
+        "accountId": "a1",
+        "status": "locked_disabled",
+        "revision": "12",
+        "authorizationEpoch": "40"
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "99"
+      }
+    },
+    "effective": "locked_disabled",
+    "purgeRequired": null
+  },
+  {
+    "name": "higher account revision and trusted epoch unlock",
+    "state": {
+      "account": {
+        "accountId": "a1",
+        "status": "locked_disabled",
+        "revision": "12",
+        "authorizationEpoch": "40"
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "observation": {
+      "scope": "account",
+      "accountId": "a1",
+      "status": "active",
+      "revision": "13",
+      "authorizationEpoch": "41"
+    },
+    "expected": {
+      "account": {
+        "accountId": "a1",
+        "status": "permitted_local",
+        "revision": "13",
+        "authorizationEpoch": "41"
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "effective": "permitted_local",
+    "purgeRequired": null
+  },
+  {
+    "name": "equal account revision cannot unlock",
+    "state": {
+      "account": {
+        "accountId": "a1",
+        "status": "locked_disabled",
+        "revision": "12",
+        "authorizationEpoch": "40"
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "observation": {
+      "scope": "account",
+      "accountId": "a1",
+      "status": "active",
+      "revision": "12",
+      "authorizationEpoch": "99"
+    },
+    "expected": {
+      "account": {
+        "accountId": "a1",
+        "status": "locked_disabled",
+        "revision": "12",
+        "authorizationEpoch": "40"
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "effective": "locked_disabled",
+    "purgeRequired": null
+  },
+  {
+    "name": "equal epoch cannot unlock",
+    "state": {
+      "account": {
+        "accountId": "a1",
+        "status": "locked_disabled",
+        "revision": "12",
+        "authorizationEpoch": "40"
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "observation": {
+      "scope": "account",
+      "accountId": "a1",
+      "status": "active",
+      "revision": "13",
+      "authorizationEpoch": "40"
+    },
+    "expected": {
+      "account": {
+        "accountId": "a1",
+        "status": "locked_disabled",
+        "revision": "12",
+        "authorizationEpoch": "40"
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "effective": "locked_disabled",
+    "purgeRequired": null
+  },
+  {
+    "name": "missing epoch cannot unlock",
+    "state": {
+      "account": {
+        "accountId": "a1",
+        "status": "locked_disabled",
+        "revision": "12",
+        "authorizationEpoch": "40"
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "observation": {
+      "scope": "account",
+      "accountId": "a1",
+      "status": "active",
+      "revision": "13",
+      "authorizationEpoch": null
+    },
+    "expected": {
+      "account": {
+        "accountId": "a1",
+        "status": "locked_disabled",
+        "revision": "12",
+        "authorizationEpoch": "40"
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "effective": "locked_disabled",
+    "purgeRequired": null
+  },
+  {
+    "name": "same revision disable fills missing epoch",
+    "state": {
+      "account": {
+        "accountId": "a1",
+        "status": "locked_disabled",
+        "revision": "12",
+        "authorizationEpoch": null
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "observation": {
+      "scope": "account",
+      "accountId": "a1",
+      "status": "disabled",
+      "revision": "12",
+      "authorizationEpoch": "40"
+    },
+    "expected": {
+      "account": {
+        "accountId": "a1",
+        "status": "locked_disabled",
+        "revision": "12",
+        "authorizationEpoch": "40"
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "effective": "locked_disabled",
+    "purgeRequired": null
+  },
+  {
+    "name": "wrong account scope is ignored",
+    "state": {
+      "account": {
+        "accountId": "a1",
+        "status": "permitted_local",
+        "revision": "12",
+        "authorizationEpoch": null
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "observation": {
+      "scope": "account",
+      "accountId": "other",
+      "status": "deleted",
+      "revision": "99",
+      "authorizationEpoch": null
+    },
+    "expected": {
+      "account": {
+        "accountId": "a1",
+        "status": "permitted_local",
+        "revision": "12",
+        "authorizationEpoch": null
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "effective": "permitted_local",
+    "purgeRequired": null
+  },
+  {
+    "name": "unknown handle is neutral",
+    "state": {
+      "account": {
+        "accountId": "a1",
+        "status": "permitted_local",
+        "revision": "12",
+        "authorizationEpoch": null
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "observation": {
+      "scope": "neutral",
+      "reason": "unknown_handle"
+    },
+    "expected": {
+      "account": {
+        "accountId": "a1",
+        "status": "permitted_local",
+        "revision": "12",
+        "authorizationEpoch": null
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "effective": "permitted_local",
+    "purgeRequired": null
+  },
+  {
+    "name": "large decimal revisions compare without number coercion",
+    "state": {
+      "account": {
+        "accountId": "a1",
+        "status": "permitted_local",
+        "revision": "9007199254740992",
+        "authorizationEpoch": null
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "observation": {
+      "scope": "account",
+      "accountId": "a1",
+      "status": "disabled",
+      "revision": "9007199254740993",
+      "authorizationEpoch": "9007199254740994"
+    },
+    "expected": {
+      "account": {
+        "accountId": "a1",
+        "status": "locked_disabled",
+        "revision": "9007199254740993",
+        "authorizationEpoch": "9007199254740994"
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "effective": "locked_disabled",
+    "purgeRequired": null
+  },
+  {
+    "name": "account deletion is terminal and purge replays",
+    "state": {
+      "account": {
+        "accountId": "a1",
+        "status": "permitted_local",
+        "revision": "12",
+        "authorizationEpoch": null
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "observation": {
+      "scope": "account",
+      "accountId": "a1",
+      "status": "deleted",
+      "revision": "13",
+      "authorizationEpoch": null
+    },
+    "expected": {
+      "account": {
+        "accountId": "a1",
+        "status": "tombstoned",
+        "revision": "13",
+        "authorizationEpoch": null
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "effective": "tombstoned",
+    "purgeRequired": {
+      "scope": "account",
+      "accountId": "a1"
+    }
+  },
+  {
+    "name": "project deletion while account locked remains project purge after reenable",
+    "state": {
+      "account": {
+        "accountId": "a1",
+        "status": "locked_disabled",
+        "revision": "12",
+        "authorizationEpoch": "40"
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "observation": {
+      "scope": "project",
+      "accountId": "a1",
+      "projectId": "p1",
+      "status": "deleted",
+      "revision": "9"
+    },
+    "expected": {
+      "account": {
+        "accountId": "a1",
+        "status": "locked_disabled",
+        "revision": "12",
+        "authorizationEpoch": "40"
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "tombstoned",
+        "revision": "9"
+      }
+    },
+    "effective": "tombstoned",
+    "purgeRequired": {
+      "scope": "project",
+      "accountId": "a1",
+      "projectId": "p1"
+    }
+  },
+  {
+    "name": "account tombstone supersedes project purge",
+    "state": {
+      "account": {
+        "accountId": "a1",
+        "status": "tombstoned",
+        "revision": "13",
+        "authorizationEpoch": null
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "tombstoned",
+        "revision": "9"
+      }
+    },
+    "observation": {
+      "scope": "project",
+      "accountId": "a1",
+      "projectId": "p1",
+      "status": "active",
+      "revision": "10"
+    },
+    "expected": {
+      "account": {
+        "accountId": "a1",
+        "status": "tombstoned",
+        "revision": "13",
+        "authorizationEpoch": null
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "tombstoned",
+        "revision": "9"
+      }
+    },
+    "effective": "tombstoned",
+    "purgeRequired": {
+      "scope": "account",
+      "accountId": "a1"
+    }
+  },
+  {
+    "name": "wrong project scope is ignored",
+    "state": {
+      "account": {
+        "accountId": "a1",
+        "status": "permitted_local",
+        "revision": "12",
+        "authorizationEpoch": null
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "observation": {
+      "scope": "project",
+      "accountId": "a1",
+      "projectId": "other",
+      "status": "deleted",
+      "revision": "99"
+    },
+    "expected": {
+      "account": {
+        "accountId": "a1",
+        "status": "permitted_local",
+        "revision": "12",
+        "authorizationEpoch": null
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "effective": "permitted_local",
+    "purgeRequired": null
+  },
+  {
+    "name": "timeout observation is neutral",
+    "state": {
+      "account": {
+        "accountId": "a1",
+        "status": "permitted_local",
+        "revision": "12",
+        "authorizationEpoch": null
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "observation": {
+      "scope": "neutral",
+      "reason": "timeout"
+    },
+    "expected": {
+      "account": {
+        "accountId": "a1",
+        "status": "permitted_local",
+        "revision": "12",
+        "authorizationEpoch": null
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "effective": "permitted_local",
+    "purgeRequired": null
+  },
+  {
+    "name": "offline observation is neutral",
+    "state": {
+      "account": {
+        "accountId": "a1",
+        "status": "permitted_local",
+        "revision": "12",
+        "authorizationEpoch": null
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "observation": {
+      "scope": "neutral",
+      "reason": "offline"
+    },
+    "expected": {
+      "account": {
+        "accountId": "a1",
+        "status": "permitted_local",
+        "revision": "12",
+        "authorizationEpoch": null
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "effective": "permitted_local",
+    "purgeRequired": null
+  },
+  {
+    "name": "jwt_refresh observation is neutral",
+    "state": {
+      "account": {
+        "accountId": "a1",
+        "status": "permitted_local",
+        "revision": "12",
+        "authorizationEpoch": null
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "observation": {
+      "scope": "neutral",
+      "reason": "jwt_refresh"
+    },
+    "expected": {
+      "account": {
+        "accountId": "a1",
+        "status": "permitted_local",
+        "revision": "12",
+        "authorizationEpoch": null
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "effective": "permitted_local",
+    "purgeRequired": null
+  },
+  {
+    "name": "account_switch observation is neutral",
+    "state": {
+      "account": {
+        "accountId": "a1",
+        "status": "permitted_local",
+        "revision": "12",
+        "authorizationEpoch": null
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "observation": {
+      "scope": "neutral",
+      "reason": "account_switch"
+    },
+    "expected": {
+      "account": {
+        "accountId": "a1",
+        "status": "permitted_local",
+        "revision": "12",
+        "authorizationEpoch": null
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "effective": "permitted_local",
+    "purgeRequired": null
+  },
+  {
+    "name": "lower account revision cannot unlock",
+    "state": {
+      "account": {
+        "accountId": "a1",
+        "status": "locked_disabled",
+        "revision": "12",
+        "authorizationEpoch": "40"
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "observation": {
+      "scope": "account",
+      "accountId": "a1",
+      "status": "active",
+      "revision": "11",
+      "authorizationEpoch": "99"
+    },
+    "expected": {
+      "account": {
+        "accountId": "a1",
+        "status": "locked_disabled",
+        "revision": "12",
+        "authorizationEpoch": "40"
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "effective": "locked_disabled",
+    "purgeRequired": null
+  },
+  {
+    "name": "older epoch cannot unlock",
+    "state": {
+      "account": {
+        "accountId": "a1",
+        "status": "locked_disabled",
+        "revision": "12",
+        "authorizationEpoch": "40"
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "observation": {
+      "scope": "account",
+      "accountId": "a1",
+      "status": "active",
+      "revision": "13",
+      "authorizationEpoch": "39"
+    },
+    "expected": {
+      "account": {
+        "accountId": "a1",
+        "status": "locked_disabled",
+        "revision": "12",
+        "authorizationEpoch": "40"
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "effective": "locked_disabled",
+    "purgeRequired": null
+  },
+  {
+    "name": "missing disable epoch remains locked",
+    "state": {
+      "account": {
+        "accountId": "a1",
+        "status": "permitted_local",
+        "revision": "12",
+        "authorizationEpoch": null
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "observation": {
+      "scope": "account",
+      "accountId": "a1",
+      "status": "disabled",
+      "revision": "13",
+      "authorizationEpoch": null
+    },
+    "expected": {
+      "account": {
+        "accountId": "a1",
+        "status": "locked_disabled",
+        "revision": "13",
+        "authorizationEpoch": null
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "effective": "locked_disabled",
+    "purgeRequired": null
+  },
+  {
+    "name": "equal revision disable is conservative",
+    "state": {
+      "account": {
+        "accountId": "a1",
+        "status": "permitted_local",
+        "revision": "12",
+        "authorizationEpoch": null
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "observation": {
+      "scope": "account",
+      "accountId": "a1",
+      "status": "disabled",
+      "revision": "12",
+      "authorizationEpoch": "40"
+    },
+    "expected": {
+      "account": {
+        "accountId": "a1",
+        "status": "locked_disabled",
+        "revision": "12",
+        "authorizationEpoch": "40"
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "effective": "locked_disabled",
+    "purgeRequired": null
+  },
+  {
+    "name": "stale deletion is ignored",
+    "state": {
+      "account": {
+        "accountId": "a1",
+        "status": "permitted_local",
+        "revision": "12",
+        "authorizationEpoch": null
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "observation": {
+      "scope": "account",
+      "accountId": "a1",
+      "status": "deleted",
+      "revision": "11",
+      "authorizationEpoch": null
+    },
+    "expected": {
+      "account": {
+        "accountId": "a1",
+        "status": "permitted_local",
+        "revision": "12",
+        "authorizationEpoch": null
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "effective": "permitted_local",
+    "purgeRequired": null
+  },
+  {
+    "name": "malformed revision is ignored",
+    "state": {
+      "account": {
+        "accountId": "a1",
+        "status": "permitted_local",
+        "revision": "12",
+        "authorizationEpoch": null
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "observation": {
+      "scope": "account",
+      "accountId": "a1",
+      "status": "deleted",
+      "revision": "012",
+      "authorizationEpoch": null
+    },
+    "expected": {
+      "account": {
+        "accountId": "a1",
+        "status": "permitted_local",
+        "revision": "12",
+        "authorizationEpoch": null
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "permitted_local",
+        "revision": "8"
+      }
+    },
+    "effective": "permitted_local",
+    "purgeRequired": null
+  },
+  {
+    "name": "newer account enable changes only account under project tombstone",
+    "state": {
+      "account": {
+        "accountId": "a1",
+        "status": "locked_disabled",
+        "revision": "12",
+        "authorizationEpoch": "40"
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "tombstoned",
+        "revision": "9"
+      }
+    },
+    "observation": {
+      "scope": "account",
+      "accountId": "a1",
+      "status": "active",
+      "revision": "13",
+      "authorizationEpoch": "41"
+    },
+    "expected": {
+      "account": {
+        "accountId": "a1",
+        "status": "permitted_local",
+        "revision": "13",
+        "authorizationEpoch": "41"
+      },
+      "project": {
+        "accountId": "a1",
+        "projectId": "p1",
+        "status": "tombstoned",
+        "revision": "9"
+      }
+    },
+    "effective": "tombstoned",
+    "purgeRequired": {
+      "scope": "project",
+      "accountId": "a1",
+      "projectId": "p1"
+    }
+  }
+]
