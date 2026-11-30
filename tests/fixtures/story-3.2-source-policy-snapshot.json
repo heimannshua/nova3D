@@ -1,0 +1,42 @@
+{
+  "fixture_kind": "synthetic-source-policy-snapshot-examples",
+  "story": "3.2",
+  "cases": [
+    {
+      "case_id": "source-eligible-at-fixed-snapshot",
+      "provenance": "Story 3.2 AC-2: pinned Account-policy revision, Project-exclusion revision, and explicit source identity set determine eligibility.",
+      "input": {
+        "account_policy_revision_id": "synthetic-account-policy-revision-001",
+        "project_exclusion_revision_id": "synthetic-project-exclusion-revision-001",
+        "source_identity_set": ["synthetic-source-alpha"],
+        "account_source_enabled": true,
+        "project_source_excluded": false
+      },
+      "expected_outcome": "eligible"
+    },
+    {
+      "case_id": "equivalent-input-repeats-at-fixed-snapshot",
+      "provenance": "Story 3.2 AC-2 and AR-6: filtering is deterministic for the pinned revisions and explicit source identity set.",
+      "input": {
+        "account_policy_revision_id": "synthetic-account-policy-revision-001",
+        "project_exclusion_revision_id": "synthetic-project-exclusion-revision-001",
+        "source_identity_set": ["synthetic-source-alpha"],
+        "account_source_enabled": true,
+        "project_source_excluded": false
+      },
+      "expected_outcome": "eligible"
+    },
+    {
+      "case_id": "source-ineligible-under-later-account-snapshot",
+      "provenance": "Story 3.2 AC-3: disabling a source changes future eligibility; re-enabling restores future eligibility.",
+      "input": {
+        "account_policy_revision_id": "synthetic-account-policy-revision-002",
+        "project_exclusion_revision_id": "synthetic-project-exclusion-revision-001",
+        "source_identity_set": ["synthetic-source-alpha"],
+        "account_source_enabled": false,
+        "project_source_excluded": false
+      },
+      "expected_outcome": "ineligible"
+    }
+  ]
+}
