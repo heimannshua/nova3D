@@ -96,22 +96,34 @@ const attributionIsComplete = (item: AttributionCase['input']): boolean => {
   );
 };
 
-const bilingualEditionIsComplete = (edition: BilingualEdition): boolean =>
-  edition.original.language === 'he' &&
-  edition.original.direction === 'rtl' &&
-  edition.translation.language === 'en' &&
-  edition.translation.direction === 'ltr' &&
-  hasText(edition.original.text) &&
-  hasText(edition.translation.text) &&
-  hasText(edition.original.anchorId) &&
-  hasText(edition.translation.anchorId) &&
-  edition.original.anchorId !== edition.translation.anchorId &&
-  edition.original.counterpartAnchorId === edition.translation.anchorId &&
-  edition.translation.counterpartAnchorId === edition.original.anchorId &&
-  edition.attribution?.editionId === edition.id &&
-  hasText(edition.attribution.title) &&
-  hasText(edition.attribution.creator) &&
-  hasText(edition.attribution.license);
+const bilingualFixtureIsComplete = (
+  fixture: Pick<BilingualFixture, 'edition' | 'expected'>,
+): boolean => {
+  const { edition, expected } = fixture;
+
+  return (
+    edition.original.language === 'he' &&
+    edition.original.direction === 'rtl' &&
+    edition.translation.language === 'en' &&
+    edition.translation.direction === 'ltr' &&
+    hasText(edition.original.text) &&
+    hasText(edition.translation.text) &&
+    hasText(edition.original.anchorId) &&
+    hasText(edition.translation.anchorId) &&
+    edition.original.anchorId !== edition.translation.anchorId &&
+    edition.original.counterpartAnchorId === edition.translation.anchorId &&
+    edition.translation.counterpartAnchorId === edition.original.anchorId &&
+    hasText(edition.translation.explanation) &&
+    expected.original.visibleText === edition.original.text &&
+    expected.translation.visibleText === edition.translation.text &&
+    expected.translation.visibleExplanation === edition.translation.explanation &&
+    expected.attributionEditionId === edition.attribution?.editionId &&
+    edition.attribution?.editionId === edition.id &&
+    hasText(edition.attribution.title) &&
+    hasText(edition.attribution.creator) &&
+    hasText(edition.attribution.license)
+  );
+};
 
 const applyRemovePatches = <T extends object>(value: T, paths: string[]): T => {
   const clone = structuredClone(value) as Record<string, unknown>;
@@ -183,12 +195,34 @@ describe('export source record fixtures', () => {
     expect(bilingual.edition.translation.counterpartAnchorId).toBe(
       bilingual.edition.original.anchorId,
     );
-    expect(bilingualEditionIsComplete(bilingual.edition)).toBe(true);
+    expect(bilingualFixtureIsComplete(bilingual)).toBe(true);
     expect(bilingual.expected.sectionOrder).toEqual([
       'original',
       'translation',
       'attribution',
     ]);
+  });
+
+  it('rejects blank explanations and expected values that diverge from the edition', () => {
+    const blankExplanation = structuredClone(bilingual);
+    blankExplanation.edition.translation.explanation = '  ';
+    expect(bilingualFixtureIsComplete(blankExplanation)).toBe(false);
+
+    const alteredOriginalText = structuredClone(bilingual);
+    alteredOriginalText.expected.original.visibleText = 'altered';
+    expect(bilingualFixtureIsComplete(alteredOriginalText)).toBe(false);
+
+    const alteredTranslationText = structuredClone(bilingual);
+    alteredTranslationText.expected.translation.visibleText = 'altered';
+    expect(bilingualFixtureIsComplete(alteredTranslationText)).toBe(false);
+
+    const alteredVisibleExplanation = structuredClone(bilingual);
+    alteredVisibleExplanation.expected.translation.visibleExplanation = 'altered';
+    expect(bilingualFixtureIsComplete(alteredVisibleExplanation)).toBe(false);
+
+    const alteredAttributionEditionId = structuredClone(bilingual);
+    alteredAttributionEditionId.expected.attributionEditionId = 'altered';
+    expect(bilingualFixtureIsComplete(alteredAttributionEditionId)).toBe(false);
   });
 
   it.each([
@@ -203,6 +237,11 @@ describe('export source record fixtures', () => {
       bilingual.edition,
       negative!.editionPatch.map(({ path }) => path),
     );
-    expect(bilingualEditionIsComplete(incompleteEdition)).toBe(false);
+    expect(
+      bilingualFixtureIsComplete({
+        edition: incompleteEdition,
+        expected: bilingual.expected,
+      }),
+    ).toBe(false);
   });
 });
