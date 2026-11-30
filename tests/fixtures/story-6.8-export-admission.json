@@ -1,0 +1,63 @@
+{
+  "story": "Story 6.8 export admission",
+  "cases": [
+    {
+      "id": "exact-and-current",
+      "input": {
+        "approval": "exact",
+        "validation": "current_pass"
+      },
+      "expected": {
+        "eligibleForFurtherChecks": true
+      }
+    },
+    {
+      "id": "stale-approval",
+      "input": {
+        "approval": "stale",
+        "validation": "current_pass"
+      },
+      "expected": {
+        "eligibleForFurtherChecks": false,
+        "packagesCreated": 0,
+        "ticketsIssued": 0
+      }
+    },
+    {
+      "id": "missing-approval",
+      "input": {
+        "approval": "missing",
+        "validation": "current_pass"
+      },
+      "expected": {
+        "eligibleForFurtherChecks": false,
+        "packagesCreated": 0,
+        "ticketsIssued": 0
+      }
+    },
+    {
+      "id": "stale-validation",
+      "input": {
+        "approval": "exact",
+        "validation": "stale"
+      },
+      "expected": {
+        "eligibleForFurtherChecks": false,
+        "packagesCreated": 0,
+        "ticketsIssued": 0
+      }
+    },
+    {
+      "id": "missing-validation",
+      "input": {
+        "approval": "exact",
+        "validation": "missing"
+      },
+      "expected": {
+        "eligibleForFurtherChecks": false,
+        "packagesCreated": 0,
+        "ticketsIssued": 0
+      }
+    }
+  ]
+}
