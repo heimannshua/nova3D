@@ -1,19 +1,27 @@
-import {NextRequest} from 'next/server';
+import {NextRequest, NextResponse} from 'next/server';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 
-const accessMocks = vi.hoisted(() => ({resolveAccess: vi.fn()}));
+const proxyMocks = vi.hoisted(() => ({
+  resolveAccess: vi.fn(),
+  hasSupabaseConfig: vi.fn(),
+  createSupabaseProxyClient: vi.fn(),
+}));
 
 vi.mock('@/lib/access', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/access')>();
-  accessMocks.resolveAccess.mockImplementation(actual.resolveAccess);
-  return {...actual, resolveAccess: accessMocks.resolveAccess};
+  proxyMocks.resolveAccess.mockImplementation(actual.resolveAccess);
+  return {...actual, resolveAccess: proxyMocks.resolveAccess};
 });
+vi.mock('@/lib/auth-config', () => ({hasSupabaseConfig: proxyMocks.hasSupabaseConfig}));
+vi.mock('@/lib/supabase/proxy', () => ({createSupabaseProxyClient: proxyMocks.createSupabaseProxyClient}));
 import {proxy} from '@/proxy';
 import {isMachinePath, isPublicPath, machinePaths, publicPaths, pwaStaticPaths} from '@/lib/public-paths';
 
 afterEach(() => {
   vi.unstubAllEnvs();
-  accessMocks.resolveAccess.mockClear();
+  proxyMocks.resolveAccess.mockReset();
+  proxyMocks.hasSupabaseConfig.mockReset();
+  proxyMocks.createSupabaseProxyClient.mockReset();
 });
 
 // The design kit is the only route that is public because of a flag. It lets tests reach the shell
@@ -108,8 +116,42 @@ describe('public paths (Story 1.2)', () => {
 describe('proxy', () => {
   const run = (path: string) => proxy(new NextRequest(`http://127.0.0.1:4173${path}`));
 
+  it.each([
+    ['a foreign Origin', {Origin: 'https://evil.example'}],
+    ['cross-site fetch metadata', {'Sec-Fetch-Site': 'cross-site'}],
+  ])('refuses a private unsafe request with %s before creating an auth client or resolving access', async (_label, headers) => {
+    proxyMocks.hasSupabaseConfig.mockReturnValue(true);
+    const request = new NextRequest('http://127.0.0.1:4173/settings', {
+      method: 'POST',
+      headers: {Host: '127.0.0.1:4173', ...headers},
+    });
+
+    const response = await proxy(request);
+
+    expect(response.status).toBe(403);
+    expect(proxyMocks.createSupabaseProxyClient).not.toHaveBeenCalled();
+    expect(proxyMocks.resolveAccess).not.toHaveBeenCalled();
+  });
+
+  it('continues a same-origin unsafe private request to access resolution', async () => {
+    proxyMocks.hasSupabaseConfig.mockReturnValue(true);
+    proxyMocks.resolveAccess.mockResolvedValue({state: 'signed-out'});
+    proxyMocks.createSupabaseProxyClient.mockReturnValue({
+      supabase: {},
+      redirect: (url: URL, status: number) => NextResponse.redirect(url, status),
+    });
+    const request = new NextRequest('http://127.0.0.1:4173/settings', {
+      method: 'POST',
+      headers: {Host: '127.0.0.1:4173', Origin: 'http://127.0.0.1:4173'},
+    });
+
+    await proxy(request);
+
+    expect(proxyMocks.createSupabaseProxyClient).toHaveBeenCalledOnce();
+    expect(proxyMocks.resolveAccess).toHaveBeenCalledOnce();
+  });
+
   it('passes exact PWA resources without session resolution, cookies, or Account data', async () => {
-    accessMocks.resolveAccess.mockClear();
     for (const path of ['/manifest.en.webmanifest', '/manifest.he.webmanifest', '/pwa/icon-192.png', '/pwa/icon-512.png', '/pwa/apple-touch-icon.png']) {
       const response = await run(path);
       expect(response.status, path).toBe(200);
@@ -117,7 +159,7 @@ describe('proxy', () => {
       expect(response.headers.has('set-cookie'), path).toBe(false);
       expect(await response.text(), path).toBe('');
     }
-    expect(accessMocks.resolveAccess).not.toHaveBeenCalled();
+    expect(proxyMocks.resolveAccess).not.toHaveBeenCalled();
   });
 
   it('keeps PWA near-misses behind the private-route gate', async () => {

@@ -158,6 +158,10 @@ export async function proxy(request: NextRequest) {
     if (refusal) return refuseOrigin(request, api, refusal);
     return clearLegacyCookie(request, NextResponse.next());
   }
+  // Refuse a foreign unsafe private request before creating an Auth client or resolving access. This
+  // preflight does not replace the later check: same-origin requests still follow the normal access flow.
+  const preflightRefusal = originRefusal(request);
+  if (preflightRefusal) return refuseOrigin(request, api, preflightRefusal);
   if (!hasSupabaseConfig()) return api ? denyApi(request, apiNotConfigured) : deny(request, 'auth_not_configured');
 
   try {
