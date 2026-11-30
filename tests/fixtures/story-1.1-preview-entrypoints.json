@@ -1,0 +1,45 @@
+{
+  "cases": [
+    {
+      "name": "credential-free non-Vercel build skips deployment checks",
+      "env": {},
+      "status": 0,
+      "receipt": "Deployment environment check skipped: VERCEL is not set"
+    },
+    {
+      "name": "canonical synthetic Preview passes without database access",
+      "env": {
+        "APP_ENV": "staging",
+        "NEXT_PUBLIC_APP_ENV": "staging",
+        "ADMINISTRATOR_EMAIL": "admin@example.test",
+        "INSTANCE_ID": "3f0d6c1e-8a52-4c1b-9d57-2b6a1f0e7c44",
+        "NOVA3D_QUEUE_PREFIX": "nova3d:staging:3f0d6c1e-8a52-4c1b-9d57-2b6a1f0e7c44",
+        "APP_ORIGIN": "https://nova3d-preview.example.test",
+        "SYNTHETIC_DATA_ENABLED": "true",
+        "PAID_ADAPTERS_ENABLED": "false",
+        "VERCEL": "1",
+        "VERCEL_ENV": "preview"
+      },
+      "status": 0,
+      "receipt": "Environment validation passed for staging."
+    },
+    {
+      "name": "mixed Preview tuple fails closed without credentials or database access",
+      "env": {
+        "APP_ENV": "production",
+        "NEXT_PUBLIC_APP_ENV": "staging",
+        "ADMINISTRATOR_EMAIL": "admin@example.test",
+        "INSTANCE_ID": "3f0d6c1e-8a52-4c1b-9d57-2b6a1f0e7c44",
+        "NOVA3D_QUEUE_PREFIX": "nova3d:staging:3f0d6c1e-8a52-4c1b-9d57-2b6a1f0e7c44",
+        "APP_ORIGIN": "https://nova3d-preview.example.test",
+        "SYNTHETIC_DATA_ENABLED": "true",
+        "PAID_ADAPTERS_ENABLED": "false",
+        "VERCEL": "1",
+        "VERCEL_ENV": "preview",
+        "SUPABASE_SERVICE_ROLE_KEY": "fixture-secret-must-never-be-echoed"
+      },
+      "status": 1,
+      "receipt": "Environment validation failed for production:"
+    }
+  ]
+}
