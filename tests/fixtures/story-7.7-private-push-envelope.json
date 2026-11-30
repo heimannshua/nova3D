@@ -1,0 +1,37 @@
+{
+  "valid": [
+    {
+      "input": {
+        "committed": true,
+        "enabled": true,
+        "category": "research",
+        "reference": "evt_01J8Q7M2N3P4R5S6T7U8V9W0XY",
+        "eventId": "private-event-id",
+        "projectName": "Private Project",
+        "sourceExcerpt": "A confidential research excerpt",
+        "provider": "private-provider",
+        "imageUrl": "https://private.example.test/image.png"
+      },
+      "expected": {"reference": "evt_01J8Q7M2N3P4R5S6T7U8V9W0XY", "category": "research"}
+    },
+    {
+      "input": {"committed": true, "enabled": true, "category": "generation", "reference": "evt_01J8Q7M2N3P4R5S6T7U8V9W0XZ", "modelName": "Private Model"},
+      "expected": {"reference": "evt_01J8Q7M2N3P4R5S6T7U8V9W0XZ", "category": "generation"}
+    },
+    {
+      "input": {"committed": true, "enabled": true, "category": "validation", "reference": "evt_01J8Q7M2N3P4R5S6T7U8V9W0YA", "accountEmail": "person@example.test"},
+      "expected": {"reference": "evt_01J8Q7M2N3P4R5S6T7U8V9W0YA", "category": "validation"}
+    },
+    {
+      "input": {"committed": true, "enabled": true, "category": "export", "reference": "evt_01J8Q7M2N3P4R5S6T7U8V9W0YB", "filename": "private-model.stl"},
+      "expected": {"reference": "evt_01J8Q7M2N3P4R5S6T7U8V9W0YB", "category": "export"}
+    }
+  ],
+  "denied": [
+    {"name": "uncommitted event", "input": {"committed": false, "enabled": true, "category": "research", "reference": "evt_uncommitted"}},
+    {"name": "disabled category", "input": {"committed": true, "enabled": false, "category": "generation", "reference": "evt_disabled"}},
+    {"name": "unknown category", "input": {"committed": true, "enabled": true, "category": "unknown", "reference": "evt_unknown"}},
+    {"name": "inactive printing category", "input": {"committed": true, "enabled": true, "category": "printing", "reference": "evt_printing"}},
+    {"name": "missing opaque reference", "input": {"committed": true, "enabled": true, "category": "research", "reference": "   "}}
+  ]
+}
