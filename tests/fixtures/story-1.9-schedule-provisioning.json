@@ -31,6 +31,18 @@
         { "task": null, "state": "owned-stray" }
       ],
       "failAfterWrite": 1
+    },
+    {
+      "id": "foreign-row-survives-owned-retry",
+      "initial": [
+        { "task": "dormant-identity-purge", "state": "wrong-cron" },
+        { "task": "ledger-relay", "state": "paused" },
+        { "task": "staging-cleanup", "state": "correct" },
+        { "task": "alarm-monitor", "state": "correct" },
+        { "task": "outbox-sweep", "state": "correct" },
+        { "task": null, "state": "foreign" }
+      ],
+      "failOnWrite": 2
     }
   ]
 }
