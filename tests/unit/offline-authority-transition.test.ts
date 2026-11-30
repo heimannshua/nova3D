@@ -24,6 +24,29 @@ describe('reduceOfflineAuthority synthetic transition table', () => {
     expect(reduceOfflineAuthority(tombstone, {scope: 'account', accountId: 'a1', status: 'active', revision: '99', authorizationEpoch: '99'}).purgeRequired).toEqual({scope: 'account', accountId: 'a1'});
   });
 
+  it('escalates a Project-only purge to Account scope after matching Account deletion', () => {
+    const projectDeletion = cases.find((item) => item.name === 'project deletion while account locked remains project purge after reenable')!;
+    const afterProjectDeletion = reduceOfflineAuthority(projectDeletion.state, projectDeletion.observation);
+    expect(afterProjectDeletion.purgeRequired).toEqual({scope: 'project', accountId: 'a1', projectId: 'p1'});
+
+    const afterAccountDeletion = reduceOfflineAuthority(afterProjectDeletion.next, {
+      scope: 'account', accountId: 'a1', status: 'deleted', revision: '13', authorizationEpoch: null,
+    });
+    expect(afterAccountDeletion.next.project).toEqual(afterProjectDeletion.next.project);
+    expect(afterAccountDeletion.effective).toBe('tombstoned');
+    expect(afterAccountDeletion.purgeRequired).toEqual({scope: 'account', accountId: 'a1'});
+  });
+
+  it('keeps Project-only purge when Account deletion has a mismatched scope', () => {
+    const projectDeletion = cases.find((item) => item.name === 'project deletion while account locked remains project purge after reenable')!;
+    const afterProjectDeletion = reduceOfflineAuthority(projectDeletion.state, projectDeletion.observation);
+    const negativeControl = reduceOfflineAuthority(afterProjectDeletion.next, {
+      scope: 'account', accountId: 'other', status: 'deleted', revision: '99', authorizationEpoch: null,
+    });
+    expect(negativeControl.next).toEqual(afterProjectDeletion.next);
+    expect(negativeControl.purgeRequired).toEqual({scope: 'project', accountId: 'a1', projectId: 'p1'});
+  });
+
   it('does not advance a locked account revision on stale, equal epoch, or missing epoch', () => {
     for (const name of ['equal account revision cannot unlock', 'equal epoch cannot unlock', 'missing epoch cannot unlock']) {
       const item = cases.find((candidate) => candidate.name === name)!;
