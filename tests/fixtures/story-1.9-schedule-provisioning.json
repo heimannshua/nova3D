@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "partial-create-prefix",
+      "initial": [],
+      "failAfterWrite": 2
+    },
+    {
+      "id": "mixed-delete-update-resume",
+      "initial": [
+        { "task": "dormant-identity-purge", "state": "wrong-cron" },
+        { "task": "ledger-relay", "state": "paused" },
+        { "task": "staging-cleanup", "state": "correct" },
+        { "task": "alarm-monitor", "state": "correct" },
+        { "task": "outbox-sweep", "state": "correct" },
+        { "task": "ledger-relay", "state": "duplicate" },
+        { "task": null, "state": "owned-stray" }
+      ],
+      "failAfterWrite": 2
+    },
+    {
+      "id": "partial-duplicate-cleanup",
+      "initial": [
+        { "task": "dormant-identity-purge", "state": "correct" },
+        { "task": "ledger-relay", "state": "correct" },
+        { "task": "staging-cleanup", "state": "correct" },
+        { "task": "alarm-monitor", "state": "correct" },
+        { "task": "outbox-sweep", "state": "correct" },
+        { "task": "outbox-sweep", "state": "duplicate" },
+        { "task": null, "state": "owned-stray" }
+      ],
+      "failAfterWrite": 1
+    }
+  ]
+}
