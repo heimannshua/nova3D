@@ -1,0 +1,57 @@
+{
+  "incompleteCapture": {
+    "accountId": "account-test-01",
+    "draftId": "draft-test-01",
+    "imageDigests": [
+      "sha256:synthetic-front-01",
+      "sha256:synthetic-left-02",
+      "sha256:synthetic-back-03"
+    ],
+    "coverage": {
+      "met": false
+    }
+  },
+  "confirmation": {
+    "accountId": "account-test-01",
+    "draftId": "draft-test-01",
+    "subjectConfirmed": true,
+    "scopeConfirmed": true,
+    "outcomeConfirmed": true,
+    "acknowledgedImageDigests": [
+      "sha256:synthetic-front-01",
+      "sha256:synthetic-left-02",
+      "sha256:synthetic-back-03"
+    ]
+  },
+  "reorderedConfirmation": {
+    "accountId": "account-test-01",
+    "draftId": "draft-test-01",
+    "subjectConfirmed": true,
+    "scopeConfirmed": true,
+    "outcomeConfirmed": true,
+    "acknowledgedImageDigests": [
+      "sha256:synthetic-left-02",
+      "sha256:synthetic-front-01",
+      "sha256:synthetic-back-03"
+    ]
+  },
+  "completeCapture": {
+    "accountId": "account-test-01",
+    "draftId": "draft-test-02",
+    "imageDigests": [
+      "sha256:synthetic-front-04",
+      "sha256:synthetic-left-05",
+      "sha256:synthetic-back-06"
+    ],
+    "coverage": {
+      "met": true
+    }
+  },
+  "completeConfirmation": {
+    "accountId": "account-test-01",
+    "draftId": "draft-test-02",
+    "subjectConfirmed": true,
+    "scopeConfirmed": true,
+    "outcomeConfirmed": true
+  }
+}
