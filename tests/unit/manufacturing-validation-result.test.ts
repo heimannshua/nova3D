@@ -4,25 +4,34 @@ import {
   validateManufacturingValidationResult,
 } from '../../packages/contracts/manufacturing-validation-result';
 
-const digest = 'a'.repeat(64);
-const requiredCheckIds = ['watertight'];
+const requiredCheckIds = [
+  'units',
+  'closed-volume',
+  'manifold-edges',
+  'outward-orientation',
+  'positive-nondegenerate-geometry',
+  'physical-bounds',
+] as const;
+const completeChecks = (status: 'pass' | 'warning' | 'fail' | 'unknown' = 'pass') =>
+  requiredCheckIds.map(id => ({id, status, reasonCode: `reason_${id}`}));
 const validResult = {
   schemaVersion: 1,
   identity: {
-    meshDigest: digest,
+    meshDigest: 'a'.repeat(64),
     modelVersionId: 'model-v7',
     manifestDigest: 'b'.repeat(64),
+    profileId: 'profile-2',
     profileRevisionId: 'profile-r3',
     transformId: 'transform-print-frame-v2',
     tessellationId: 'tessellation-r4',
     validatorVersion: 'mesh-validator/1.2.0',
   },
-  checks: [{id: 'watertight', status: 'pass', reasonCode: 'geometry_closed'}],
+  checks: completeChecks(),
 };
 
 describe('manufacturing validation result contract', () => {
-  it('accepts and freezes a complete versioned result with all required identities', () => {
-    const validation = validateManufacturingValidationResult(validResult, requiredCheckIds);
+  it('accepts and freezes a complete version-1 result with the exact identity and check fields', () => {
+    const validation = validateManufacturingValidationResult(validResult);
 
     expect(validation).toEqual({ok: true, result: validResult});
     if (!validation.ok) throw new Error('expected a valid result');
@@ -32,88 +41,117 @@ describe('manufacturing validation result contract', () => {
     expect(Object.isFrozen(validation.result.checks[0])).toBe(true);
   });
 
+  it('preserves exact identity strings without normalization', () => {
+    const input = {
+      ...validResult,
+      identity: {...validResult.identity, modelVersionId: ' model-v7 '},
+    };
+    const validation = validateManufacturingValidationResult(input);
+
+    expect(validation.ok).toBe(true);
+    if (validation.ok) expect(validation.result.identity.modelVersionId).toBe(' model-v7 ');
+  });
+
   it.each(['pass', 'warning', 'fail', 'unknown'] as const)(
-    'preserves an explicit %s status for each named check',
+    'accepts an explicit %s status for each named check',
     status => {
       const validation = validateManufacturingValidationResult({
         ...validResult,
-        checks: [{id: 'watertight', status, reasonCode: 'reported_by_validator'}],
-      }, requiredCheckIds);
+        checks: completeChecks(status),
+      });
 
       expect(validation.ok).toBe(true);
-      if (validation.ok) expect(validation.result.checks[0].status).toBe(status);
+      if (validation.ok) expect(validation.result.checks.every(check => check.status === status)).toBe(true);
     },
   );
 
-  it.each([
-    ['missing mesh digest', {identity: {...validResult.identity, meshDigest: undefined}}],
-    ['missing model identity', {identity: {...validResult.identity, modelVersionId: ''}}],
-    ['missing manifest digest', {identity: {...validResult.identity, manifestDigest: undefined}}],
-    ['missing profile identity', {identity: {...validResult.identity, profileRevisionId: '  '}}],
-    ['missing transform identity', {identity: {...validResult.identity, transformId: undefined}}],
-    ['missing tessellation identity', {identity: {...validResult.identity, tessellationId: ''}}],
-    ['missing validator identity', {identity: {...validResult.identity, validatorVersion: undefined}}],
-    ['malformed mesh digest', {identity: {...validResult.identity, meshDigest: 'A'.repeat(64)}}],
-    ['malformed manifest digest', {identity: {...validResult.identity, manifestDigest: 'xyz'}}],
-  ])('rejects %s', (_description, change) => {
-    const validation = validateManufacturingValidationResult({...validResult, ...change}, requiredCheckIds);
-    expect(validation.ok).toBe(false);
-  });
-
-  it('rejects a missing required check instead of treating absent evidence as success', () => {
-    const validation = validateManufacturingValidationResult({...validResult, checks: []}, requiredCheckIds);
-
-    expect(validation).toMatchObject({ok: false});
-    expect(projectManufacturingReadiness({...validResult, checks: []}, requiredCheckIds).ready).toBe(false);
-  });
-
-  it('rejects duplicate check IDs', () => {
+  it.each(requiredCheckIds)('rejects a missing required check: %s', id => {
     const validation = validateManufacturingValidationResult({
       ...validResult,
-      checks: [
-        {id: 'watertight', status: 'pass', reasonCode: 'geometry_closed'},
-        {id: 'watertight', status: 'warning', reasonCode: 'near_tolerance'},
-      ],
-    }, requiredCheckIds);
+      checks: validResult.checks.filter(check => check.id !== id),
+    });
 
     expect(validation.ok).toBe(false);
+    expect(projectManufacturingReadiness({...validResult, checks: validResult.checks.filter(check => check.id !== id)})).toBe(false);
   });
 
-  it('rejects unsupported schema versions, statuses, and empty reason codes', () => {
-    expect(validateManufacturingValidationResult({...validResult, schemaVersion: 2}, requiredCheckIds).ok).toBe(false);
+  it('rejects duplicate and unsupported check IDs', () => {
     expect(validateManufacturingValidationResult({
       ...validResult,
-      checks: [{id: 'watertight', status: 'skipped', reasonCode: 'not_run'}],
-    }, requiredCheckIds).ok).toBe(false);
+      checks: [...validResult.checks, {...validResult.checks[0]}],
+    }).ok).toBe(false);
     expect(validateManufacturingValidationResult({
       ...validResult,
-      checks: [{id: 'watertight', status: 'pass', reasonCode: ''}],
-    }, requiredCheckIds).ok).toBe(false);
+      checks: [...validResult.checks.slice(1), {id: 'preview-quality', status: 'pass', reasonCode: 'not_required'}],
+    }).ok).toBe(false);
   });
 
-  it('blocks readiness for required fail or unknown, while warning alone remains ready', () => {
-    for (const status of ['fail', 'unknown'] as const) {
-      expect(projectManufacturingReadiness({
+  it('rejects missing, malformed, or blank identities', () => {
+    const identityCases = [
+      {meshDigest: undefined},
+      {meshDigest: 'A'.repeat(64)},
+      {manifestDigest: 'xyz'},
+      {modelVersionId: ' \t '},
+      {profileId: ''},
+      {profileRevisionId: undefined},
+      {transformId: '\n'},
+      {tessellationId: ''},
+      {validatorVersion: undefined},
+    ];
+    for (const change of identityCases) {
+      expect(validateManufacturingValidationResult({
         ...validResult,
-        checks: [{id: 'watertight', status, reasonCode: 'validator_reported'}],
-      }, requiredCheckIds).ready).toBe(false);
+        identity: {...validResult.identity, ...change},
+      }).ok).toBe(false);
+    }
+  });
+
+  it('rejects unsupported schema versions and invalid status or reason codes', () => {
+    expect(validateManufacturingValidationResult({...validResult, schemaVersion: 2}).ok).toBe(false);
+    expect(validateManufacturingValidationResult({
+      ...validResult,
+      checks: validResult.checks.map((check, index) => index ? check : {...check, status: 'skipped'}),
+    }).ok).toBe(false);
+    expect(validateManufacturingValidationResult({
+      ...validResult,
+      checks: validResult.checks.map((check, index) => index ? check : {...check, reasonCode: ''}),
+    }).ok).toBe(false);
+  });
+
+  it('rejects extra and missing fields at the result, identity, and check levels', () => {
+    expect(validateManufacturingValidationResult({...validResult, extra: true}).ok).toBe(false);
+    expect(validateManufacturingValidationResult({...validResult, schemaVersion: undefined}).ok).toBe(false);
+    expect(validateManufacturingValidationResult({
+      ...validResult,
+      identity: {...validResult.identity, extra: true},
+    }).ok).toBe(false);
+    expect(validateManufacturingValidationResult({
+      ...validResult,
+      identity: Object.fromEntries(Object.entries(validResult.identity).filter(([key]) => key !== 'profileId')),
+    }).ok).toBe(false);
+    expect(validateManufacturingValidationResult({
+      ...validResult,
+      checks: validResult.checks.map((check, index) => index ? check : {...check, extra: true}),
+    }).ok).toBe(false);
+    expect(validateManufacturingValidationResult({
+      ...validResult,
+      checks: validResult.checks.map((check, index) => index ? check : {id: check.id, status: check.status}),
+    }).ok).toBe(false);
+  });
+
+  it('blocks readiness on any fail or unknown and allows warning-only results', () => {
+    for (const status of ['fail', 'unknown'] as const) {
+      const result = {
+        ...validResult,
+        checks: validResult.checks.map((check, index) => index ? check : {...check, status}),
+      };
+      expect(projectManufacturingReadiness(result)).toBe(false);
     }
 
-    expect(projectManufacturingReadiness({
-      ...validResult,
-      checks: [{id: 'watertight', status: 'warning', reasonCode: 'within_warning_tolerance'}],
-    }, requiredCheckIds).ready).toBe(true);
+    expect(projectManufacturingReadiness({...validResult, checks: completeChecks('warning')})).toBe(true);
   });
 
-  it('does not let a failed optional check block readiness', () => {
-    const result = {
-      ...validResult,
-      checks: [
-        {id: 'watertight', status: 'pass', reasonCode: 'geometry_closed'},
-        {id: 'surface_finish', status: 'fail', reasonCode: 'roughness_high'},
-      ],
-    };
-
-    expect(projectManufacturingReadiness(result, requiredCheckIds).ready).toBe(true);
+  it('returns false readiness for malformed input', () => {
+    expect(projectManufacturingReadiness(null)).toBe(false);
   });
 });
