@@ -22,12 +22,19 @@ const selectorProps = {
 describe('RevisionPairSelector', () => {
   it('renders only the caller supplied revisions in their supplied order', () => {
     const markup = renderToStaticMarkup(<RevisionPairSelector {...selectorProps} />);
-    const renderedIds = Array.from(
-      markup.matchAll(/<option\b(?=[^>]*data-revision-id="([^"]+)")[^>]*>/g),
-      (match) => match[1],
+    const renderedIdsBySelector = Array.from(
+      markup.matchAll(/<select\b[^>]*>([\s\S]*?)<\/select>/g),
+      ([, selectorMarkup]) =>
+        Array.from(
+          selectorMarkup.matchAll(/<option\b(?=[^>]*data-revision-id="([^"]+)")[^>]*>/g),
+          (match) => match[1],
+        ),
     );
 
-    expect(renderedIds).toEqual(visibleRevisions.map(({ id }) => id));
+    expect(renderedIdsBySelector).toEqual([
+      visibleRevisions.map(({ id }) => id),
+      visibleRevisions.map(({ id }) => id),
+    ]);
     expect(markup).toContain('Earlier revision');
     expect(markup).toContain('Current revision');
   });
