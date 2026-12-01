@@ -169,4 +169,53 @@ describe('artifact manifest contract', () => {
       expect(result.manifest.childRefs[0].id).toBe(source.childRefs[0].id);
     }
   });
+
+  it('fails closed when hostile proxies throw during validation', () => {
+    const revoked = Proxy.revocable(validManifest(), {});
+    revoked.revoke();
+    const trapError = new Error('hostile reflection trap');
+    const inputs: unknown[] = [
+      revoked.proxy,
+      new Proxy(validManifest(), {
+        getPrototypeOf() {
+          throw trapError;
+        },
+      }),
+      new Proxy(validManifest(), {
+        ownKeys() {
+          throw trapError;
+        },
+      }),
+      new Proxy(validManifest(), {
+        getOwnPropertyDescriptor() {
+          throw trapError;
+        },
+      }),
+      {
+        ...validManifest(),
+        childRefs: new Proxy([{id: randomUUID()}], {
+          getPrototypeOf() {
+            throw trapError;
+          },
+        }),
+      },
+      {
+        ...validManifest(),
+        childRefs: [new Proxy({id: randomUUID()}, {
+          getOwnPropertyDescriptor() {
+            throw trapError;
+          },
+        })],
+      },
+    ];
+
+    for (const input of inputs) {
+      let result: ReturnType<typeof validateArtifactManifest> | undefined;
+      expect(() => {
+        result = validateArtifactManifest(input);
+      }).not.toThrow();
+      expect(result?.ok).toBe(false);
+    }
+  });
+
 });

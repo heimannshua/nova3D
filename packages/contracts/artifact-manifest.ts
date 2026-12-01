@@ -93,7 +93,7 @@ function isCanonicalUuid(value: unknown): value is string {
 }
 
 /** Validates a manifest's JSON shape and returns a defensive, deeply frozen snapshot. */
-export function validateArtifactManifest(value: unknown): ArtifactManifestValidation {
+function validateArtifactManifestInternal(value: unknown): ArtifactManifestValidation {
   const problems: string[] = [];
   const input = snapshotOwnDataFields(value, rootFields);
   if (!input) {
@@ -149,4 +149,16 @@ export function validateArtifactManifest(value: unknown): ArtifactManifestValida
     childRefs: Object.freeze(childRefs),
   });
   return {ok: true, manifest};
+}
+
+/** Fails closed when a hostile or revoked proxy throws during reflection. */
+export function validateArtifactManifest(value: unknown): ArtifactManifestValidation {
+  try {
+    return validateArtifactManifestInternal(value);
+  } catch {
+    return {
+      ok: false,
+      problems: Object.freeze(['the manifest could not be inspected safely']),
+    };
+  }
 }
