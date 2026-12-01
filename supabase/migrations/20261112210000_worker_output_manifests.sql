@@ -15,7 +15,7 @@ create table artifacts.worker_output_manifests (
     jsonb_typeof(child_refs) = 'array'
     and not jsonb_path_exists(
       child_refs,
-      '$[*] ? (@.type() != "object" || @.keyvalue().size() != 1 || @.id.type() != "string" || !(@.id like_regex "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"))'
+      '$[*] ? (@.type() != "object" || @.keyvalue().key != "id" || !exists(@.id) || @.id.type() != "string" || !(@.id like_regex "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"))'
     )
   ),
   constraint worker_output_manifests_attempt_account_fk
