@@ -4,6 +4,25 @@ import { describe, expect, it } from 'vitest';
 import { StaticModelFallback } from '@/components/models/static-model-fallback';
 
 describe('StaticModelFallback', () => {
+  it('uses a unique title id for each rendered instance', () => {
+    const html = renderToStaticMarkup(
+      <>
+        <StaticModelFallback record={{ status: 'unavailable' }} features={[]} />
+        <StaticModelFallback record={{ status: 'unavailable' }} features={[]} />
+      </>,
+    );
+    const titleIds = [...html.matchAll(/<h2 id="([^"]+)">Static semantic model details<\/h2>/g)].map(
+      ([, id]) => id,
+    );
+    const labelledByIds = [...html.matchAll(/<section aria-labelledby="([^"]+)">/g)].map(
+      ([, id]) => id,
+    );
+
+    expect(titleIds).toHaveLength(2);
+    expect(new Set(titleIds).size).toBe(2);
+    expect(labelledByIds).toEqual(titleIds);
+  });
+
   it('renders caller supplied version-bound feature, evidence, and dimension data as a static fallback', () => {
     const html = renderToStaticMarkup(
       <StaticModelFallback

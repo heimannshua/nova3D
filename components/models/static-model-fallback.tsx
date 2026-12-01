@@ -1,3 +1,5 @@
+import { useId } from 'react';
+
 import type { ModelInspectionRecord } from '@/lib/model-inspection/record';
 
 export type StaticModelFallbackProps = {
@@ -14,9 +16,11 @@ export function StaticModelFallback({
   record,
   features,
 }: StaticModelFallbackProps) {
+  const titleId = `static-model-fallback-title-${useId()}`;
+
   return (
-    <section aria-labelledby="static-model-fallback-title">
-      <h2 id="static-model-fallback-title">Static semantic model details</h2>
+    <section aria-labelledby={titleId}>
+      <h2 id={titleId}>Static semantic model details</h2>
       <p>Interactive 3D preview is unavailable. Static model information is shown.</p>
 
       {record.status === 'recorded' ? (
