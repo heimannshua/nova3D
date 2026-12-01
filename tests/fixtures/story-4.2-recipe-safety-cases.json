@@ -1,0 +1,32 @@
+{
+  "story": "4.2 recipe safety cases",
+  "cases": [
+    {
+      "id": "script-bearing",
+      "input": {
+        "script": "[synthetic script payload]"
+      },
+      "expected": {
+        "classification": "reject"
+      }
+    },
+    {
+      "id": "source-bearing",
+      "input": {
+        "source": "[synthetic source payload]"
+      },
+      "expected": {
+        "classification": "reject"
+      }
+    },
+    {
+      "id": "code-bearing",
+      "input": {
+        "code": "[synthetic code payload]"
+      },
+      "expected": {
+        "classification": "reject"
+      }
+    }
+  ]
+}
