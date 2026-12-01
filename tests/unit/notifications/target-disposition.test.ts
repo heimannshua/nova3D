@@ -25,7 +25,7 @@ describe('targetDisposition', () => {
 
     expect(available).toEqual({status: 'available'});
     expect(unavailableResults).toEqual(unavailableResults.map(() => ({status: 'unavailable'})));
-    expect(new Set(unavailableResults.map(JSON.stringify)).size).toBe(1);
+    expect(new Set(unavailableResults.map(result => JSON.stringify(result))).size).toBe(1);
     expect(retry).toEqual({status: 'retry'});
     for (const result of [available, ...unavailableResults, retry]) expect(Object.keys(result)).toEqual(['status']);
   });
