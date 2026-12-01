@@ -17,7 +17,11 @@ create table artifacts.worker_output_manifests (
       child_refs,
       '$[*] ? (@.type() != "object" || @.keyvalue().size() != 1 || @.id.type() != "string" || !(@.id like_regex "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"))'
     )
-  )
+  ),
+  constraint worker_output_manifests_attempt_account_fk
+    foreign key (producing_attempt_id, account_id)
+    references jobs.attempts (id, account_id)
+    on delete restrict
 );
 
 comment on table artifacts.worker_output_manifests is
