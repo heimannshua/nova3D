@@ -41,4 +41,22 @@ describe('SemanticModelViewer', () => {
     expect(markup).not.toContain('feature-bracket');
     expect(markup).not.toContain('evidence-bracket-1');
   });
+
+  it('uses a distinct accessible title id for each viewer instance', () => {
+    const markup = renderToStaticMarkup(
+      <>
+        <SemanticModelViewer record={recorded} />
+        <SemanticModelViewer record={recorded} />
+      </>,
+    );
+    const labelledByIds = Array.from(
+      markup.matchAll(/<section\b[^>]*aria-labelledby="([^"]+)"/g),
+      (match) => match[1],
+    );
+    const headingIds = Array.from(markup.matchAll(/<h2 id="([^"]+)"/g), (match) => match[1]);
+
+    expect(labelledByIds).toHaveLength(2);
+    expect(new Set(labelledByIds).size).toBe(2);
+    expect(headingIds).toEqual(labelledByIds);
+  });
 });
