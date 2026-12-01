@@ -118,6 +118,19 @@ describe('manufacturing validation result contract', () => {
     }).ok).toBe(false);
   });
 
+  it.each(['   ', '\t', '\n'])(
+    'rejects whitespace-only reason codes and blocks readiness: %j',
+    reasonCode => {
+      const result = {
+        ...validResult,
+        checks: validResult.checks.map((check, index) => index ? check : {...check, reasonCode}),
+      };
+
+      expect(validateManufacturingValidationResult(result).ok).toBe(false);
+      expect(projectManufacturingReadiness(result)).toBe(false);
+    },
+  );
+
   it('rejects extra and missing fields at the result, identity, and check levels', () => {
     expect(validateManufacturingValidationResult({...validResult, extra: true}).ok).toBe(false);
     expect(validateManufacturingValidationResult({...validResult, schemaVersion: undefined}).ok).toBe(false);

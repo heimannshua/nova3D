@@ -144,11 +144,11 @@ export function validateManufacturingValidationResult(value: unknown): Manufactu
         seen.add(id);
       }
       if (!checkStatuses.has(status)) errors.push(`checks[${index}].status is unsupported`);
-      if (typeof reasonCode !== 'string' || reasonCode.length === 0) {
-        errors.push(`checks[${index}].reasonCode must be non-empty`);
+      if (typeof reasonCode !== 'string' || reasonCode.trim().length === 0) {
+        errors.push(`checks[${index}].reasonCode must be nonblank`);
       }
       if (typeof id === 'string' && requiredCheckSet.has(id)
-        && checkStatuses.has(status) && typeof reasonCode === 'string' && reasonCode.length > 0) {
+        && checkStatuses.has(status) && typeof reasonCode === 'string' && reasonCode.trim().length > 0) {
         checks.push({id: id as ManufacturingCheckId, status: status as ManufacturingCheckStatus, reasonCode});
       }
     }
