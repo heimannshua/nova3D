@@ -1,0 +1,40 @@
+{
+  "story": "5.5",
+  "cases": [
+    {
+      "id": "owner-matching",
+      "input": {
+        "sameAccountOwner": true,
+        "displayedDigest": "digest-a",
+        "currentDigest": "digest-a"
+      },
+      "expected": {
+        "eligibleForFurtherChecks": true
+      }
+    },
+    {
+      "id": "owner-stale-digest",
+      "input": {
+        "sameAccountOwner": true,
+        "displayedDigest": "digest-a",
+        "currentDigest": "digest-b"
+      },
+      "expected": {
+        "eligibleForFurtherChecks": false,
+        "approvalWrites": 0
+      }
+    },
+    {
+      "id": "non-owner-matching",
+      "input": {
+        "sameAccountOwner": false,
+        "displayedDigest": "digest-a",
+        "currentDigest": "digest-a"
+      },
+      "expected": {
+        "eligibleForFurtherChecks": false,
+        "approvalWrites": 0
+      }
+    }
+  ]
+}
