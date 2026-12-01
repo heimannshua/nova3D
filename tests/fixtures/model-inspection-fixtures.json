@@ -1,0 +1,138 @@
+{
+  "story": "4.6",
+  "cases": [
+    {
+      "id": "authorized-revision-after-open-and-evidence-navigation",
+      "input": {
+        "requestedRevisionId": "revision-42",
+        "authorizedRevisionIds": ["revision-42"],
+        "revision": {
+          "id": "revision-42",
+          "digest": "sha256:abc123",
+          "deleted": false
+        },
+        "openedRevisionId": "revision-42",
+        "navigation": {
+          "revisionId": "revision-42",
+          "featureId": "feature-bracket",
+          "evidenceId": "evidence-bracket-1"
+        }
+      },
+      "expected": {
+        "status": "recorded",
+        "revisionId": "revision-42",
+        "digest": "sha256:abc123",
+        "featureId": "feature-bracket",
+        "evidenceId": "evidence-bracket-1"
+      }
+    },
+    {
+      "id": "foreign-revision",
+      "input": {
+        "requestedRevisionId": "revision-foreign",
+        "authorizedRevisionIds": ["revision-42"],
+        "revision": {
+          "id": "revision-foreign",
+          "digest": "sha256:foreign",
+          "deleted": false
+        },
+        "openedRevisionId": "revision-foreign",
+        "navigation": {
+          "revisionId": "revision-foreign",
+          "featureId": "feature-foreign",
+          "evidenceId": "evidence-foreign"
+        },
+        "accountId": "untrusted-account",
+        "manifestId": "untrusted-manifest"
+      },
+      "expected": {"status": "unavailable"}
+    },
+    {
+      "id": "missing-revision",
+      "input": {
+        "requestedRevisionId": "revision-missing",
+        "authorizedRevisionIds": ["revision-missing"],
+        "revision": null,
+        "openedRevisionId": null,
+        "navigation": null
+      },
+      "expected": {"status": "unavailable"}
+    },
+    {
+      "id": "deleted-revision",
+      "input": {
+        "requestedRevisionId": "revision-deleted",
+        "authorizedRevisionIds": ["revision-deleted"],
+        "revision": {
+          "id": "revision-deleted",
+          "digest": "sha256:deleted",
+          "deleted": true
+        },
+        "openedRevisionId": "revision-deleted",
+        "navigation": {
+          "revisionId": "revision-deleted",
+          "featureId": "feature-deleted",
+          "evidenceId": "evidence-deleted"
+        }
+      },
+      "expected": {"status": "unavailable"}
+    },
+    {
+      "id": "opened-revision-does-not-match",
+      "input": {
+        "requestedRevisionId": "revision-42",
+        "authorizedRevisionIds": ["revision-42"],
+        "revision": {
+          "id": "revision-42",
+          "digest": "sha256:abc123",
+          "deleted": false
+        },
+        "openedRevisionId": "revision-43",
+        "navigation": {
+          "revisionId": "revision-42",
+          "featureId": "feature-bracket",
+          "evidenceId": "evidence-bracket-1"
+        }
+      },
+      "expected": {"status": "unavailable"}
+    },
+    {
+      "id": "navigation-revision-does-not-match",
+      "input": {
+        "requestedRevisionId": "revision-42",
+        "authorizedRevisionIds": ["revision-42"],
+        "revision": {
+          "id": "revision-42",
+          "digest": "sha256:abc123",
+          "deleted": false
+        },
+        "openedRevisionId": "revision-42",
+        "navigation": {
+          "revisionId": "revision-43",
+          "featureId": "feature-bracket",
+          "evidenceId": "evidence-bracket-1"
+        }
+      },
+      "expected": {"status": "unavailable"}
+    },
+    {
+      "id": "navigation-requires-feature-and-evidence",
+      "input": {
+        "requestedRevisionId": "revision-42",
+        "authorizedRevisionIds": ["revision-42"],
+        "revision": {
+          "id": "revision-42",
+          "digest": "sha256:abc123",
+          "deleted": false
+        },
+        "openedRevisionId": "revision-42",
+        "navigation": {
+          "revisionId": "revision-42",
+          "featureId": "feature-bracket",
+          "evidenceId": " "
+        }
+      },
+      "expected": {"status": "unavailable"}
+    }
+  ]
+}
