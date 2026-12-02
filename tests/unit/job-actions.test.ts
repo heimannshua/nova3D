@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   createSupabaseServerClient: vi.fn(),
   authorizeSession: vi.fn(),
   cancelJob: vi.fn(),
+  requestRetry: vi.fn(),
   refresh: vi.fn(),
 }));
 vi.mock('next/navigation', () => ({
@@ -33,8 +34,9 @@ vi.mock('next/headers', () => ({cookies: async () => ({getAll: () => [], get: ()
 vi.mock('@/lib/supabase/server', async (importOriginal) => ({...(await importOriginal<typeof import('@/lib/supabase/server')>()), createSupabaseServerClient: mocks.createSupabaseServerClient}));
 vi.mock('@/lib/accounts', async (importOriginal) => ({...(await importOriginal<typeof import('@/lib/accounts')>()), authorizeSession: mocks.authorizeSession}));
 vi.mock('@/lib/job-commands', async (importOriginal) => ({...(await importOriginal<typeof import('@/lib/job-commands')>()), cancelJob: mocks.cancelJob}));
+vi.mock('@/lib/job-records', async (importOriginal) => ({...(await importOriginal<typeof import('@/lib/job-records')>()), requestRetry: mocks.requestRetry}));
 
-import {cancelJobAction} from '@/app/progress/actions';
+import {cancelJobAction, retryJobAction} from '@/app/progress/actions';
 import {AccountsConfigError, AccountsUnavailableError} from '@/lib/accounts';
 import {jobCancelIdle} from '@/lib/job-view';
 import {sessionReader} from '../support/access-token';
@@ -50,12 +52,14 @@ const googleUser = {id: USER, email: 'person@example.com', email_confirmed_at: '
 const attempt = {id: '6a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d', number: 1, state: 'cancelled', stage: 'started', reason: 'user_cancelled'};
 
 const valid = {jobId: JOB, commandId: COMMAND};
+const retryValid = {jobId: JOB, expectedNumber: '1', commandId: COMMAND};
 const form = (fields: Record<string, string>) => {
   const data = new FormData();
   for (const [name, value] of Object.entries(fields)) data.set(name, value);
   return data;
 };
 const run = (fields: Record<string, string> = valid) => cancelJobAction(jobCancelIdle, form(fields));
+const retry = (fields: Record<string, string> = retryValid) => retryJobAction({outcome: 'idle'}, form(fields));
 const redirected = async (work: Promise<unknown>) => {
   try {
     await work;
@@ -85,6 +89,10 @@ beforeEach(() => {
   mocks.cancelJob.mockReset().mockImplementation(async () => {
     order.push('cancelJob');
     return {outcome: 'cancelled', jobId: JOB, attempt, released: 1};
+  });
+  mocks.requestRetry.mockReset().mockImplementation(async () => {
+    order.push('requestRetry');
+    return {outcome: 'created', jobId: JOB, attempt: {id: '6a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d', number: 2, state: 'waiting', stage: 'retry', reason: 'awaiting_dispatch'}};
   });
   mocks.refresh.mockReset();
   for (const method of ['log', 'info', 'warn', 'error', 'debug'] as const) vi.spyOn(console, method).mockImplementation(() => undefined);
@@ -229,5 +237,26 @@ describe('an outage during the cancellation', () => {
   it('prints nothing at all on a cancellation that works', async () => {
     await run();
     expect(printed()).toEqual([]);
+  });
+});
+
+describe('retrying a failed Job', () => {
+  it('derives Account authority from the verified session and submits only the Job, expected attempt, and command before refreshing', async () => {
+    expect(await retry({...retryValid, accountId: OTHER_ACCOUNT, epoch: '99', inputDigest: 'a'.repeat(64)})).toEqual({outcome: 'accepted', replayed: false});
+    expect(order).toEqual(['authorizeSession', 'requestRetry', 'refresh']);
+    const [operation, input] = mocks.requestRetry.mock.calls[0];
+    expect(operation).toEqual({accountId: ACCOUNT, epoch: 4});
+    expect(input).toEqual({commandId: COMMAND, jobId: JOB, expectedNumber: 1});
+  });
+
+  it('rejects a malformed expected attempt before asking the records service', async () => {
+    expect(await retry({...retryValid, expectedNumber: '1.2'})).toEqual({outcome: 'invalid'});
+    expect(mocks.requestRetry).not.toHaveBeenCalled();
+  });
+
+  it('refreshes after a replay and reports it as accepted', async () => {
+    mocks.requestRetry.mockResolvedValue({outcome: 'replayed', jobId: JOB, attempt: {id: '6a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d', number: 2, state: 'running', stage: 'started', reason: null}});
+    expect(await retry()).toEqual({outcome: 'accepted', replayed: true});
+    expect(mocks.refresh).toHaveBeenCalledTimes(1);
   });
 });

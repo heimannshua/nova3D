@@ -383,11 +383,16 @@ export type RetryRequest =
  */
 export async function requestRetry(
   operation: Operation,
-  input: {commandId: string; jobId: string; expectedNumber: number; inputDigest: string},
+  input: {
+    commandId: string;
+    jobId: string;
+    expectedNumber: number;
+    /** @deprecated Ignored compatibility field for existing internal callers; the retry digest always comes from stored Job data. */
+    inputDigest?: string;
+  },
   options: AccountsOptions = {},
 ): Promise<RetryRequest> {
   if (!Number.isSafeInteger(input.expectedNumber) || input.expectedNumber < 1) throw new TypeError('expectedNumber must be a positive integer');
-  if (typeof input.inputDigest !== 'string' || !digestPattern.test(input.inputDigest)) throw new TypeError('inputDigest must be 64 lower-case hexadecimal characters');
   const row = await callRow(
     'request_retry',
     {
@@ -396,7 +401,6 @@ export async function requestRetry(
       p_command_id: requireUuid('commandId', input.commandId),
       p_job_id: requireUuid('jobId', input.jobId),
       p_expected_number: input.expectedNumber,
-      p_input_digest: input.inputDigest,
     },
     options,
   );

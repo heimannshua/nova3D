@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import {useEffect, useId, useRef, useState} from 'react';
+import {useActionState, useEffect, useId, useRef, useState} from 'react';
+import {retryJobAction} from '@/app/progress/actions';
 import {useI18n} from '@/lib/i18n/react';
 import {
   changeSignature,
@@ -11,6 +12,7 @@ import {
   kindWords,
   needsExplaining,
   nextActionKey,
+  newCommandId,
   reasonWords,
   stageWords,
   timeIso,
@@ -38,6 +40,72 @@ function When({value, empty}: {value: string | null; empty: string}) {
   return shown ? <LtrToken><time dateTime={timeIso(value)}>{shown}</time></LtrToken> : <>-</>;
 }
 
+type RetryState = Awaited<ReturnType<typeof retryJobAction>>;
+
+/** An explicit retry form tied to the failed attempt the person is looking at. */
+function JobRetryControl({jobId, expectedNumber, canRetry}: {jobId: string; expectedNumber: number; canRetry: boolean}) {
+  const {t, locale} = useI18n();
+  const commandKey = `${jobId}:${expectedNumber}`;
+  const command = useRef<{key: string; id: string | null}>({key: commandKey, id: null});
+  if (command.current.key !== commandKey) command.current = {key: commandKey, id: null};
+  const running = useRef(false);
+  const [state, formAction, pending] = useActionState(async (previous: RetryState, formData: FormData) => {
+    try {
+      return await retryJobAction(previous, formData);
+    } finally {
+      running.current = false;
+    }
+  }, {outcome: 'idle'} as RetryState);
+
+  const message = (() => {
+    switch (state.outcome) {
+      case 'accepted':
+        return locale === 'he' ? 'בקשת הניסיון החוזר התקבלה. מוצג המצב העדכני של המשימה.' : 'The retry request was accepted. The latest job status is shown.';
+      case 'stale':
+      case 'not_retryable':
+        return locale === 'he' ? 'המשימה השתנתה לפני שהניסיון החוזר התקבל. המצב העדכני מוצג.' : 'This job changed before the retry was accepted. The latest status is shown.';
+      case 'reused':
+        return locale === 'he' ? 'בקשת הניסיון החוזר כבר שימשה לפעולה אחרת. יש לרענן לפני ניסיון נוסף.' : 'This retry request was already used. Refresh before trying again.';
+      case 'invalid':
+        return locale === 'he' ? 'לא ניתן לשלוח את בקשת הניסיון החוזר. יש לרענן ולנסות שוב.' : 'The retry request could not be submitted. Refresh and try again.';
+      case 'unavailable':
+        return state.unknown
+          ? (locale === 'he' ? 'השירות לא השיב. יש לבדוק את מצב המשימה לפני ניסיון נוסף.' : 'The service did not answer. Check this page before trying again.')
+          : (locale === 'he' ? 'השירות אינו זמין כרגע. יש לנסות שוב בעוד רגע.' : 'The service is unavailable right now. Try again in a moment.');
+      default:
+        return null;
+    }
+  })();
+
+  return (
+    <div className="job-retry-control">
+      {canRetry ? (
+        <form
+          action={formAction}
+          onSubmit={(event) => {
+            if (running.current || pending) {
+              event.preventDefault();
+              return;
+            }
+            if (!command.current.id) command.current.id = newCommandId();
+            const commandField = event.currentTarget.elements.namedItem('commandId');
+            if (commandField instanceof HTMLInputElement) commandField.value = command.current.id;
+            running.current = true;
+          }}
+          noValidate
+        >
+          <input type="hidden" name="jobId" value={jobId}/>
+          <input type="hidden" name="expectedNumber" value={expectedNumber}/>
+          <input type="hidden" name="commandId" value={command.current.id ?? ''}/>
+          <Button type="submit" aria-disabled={pending ? true : undefined}>{pending ? t('state.retrying') : t('state.retry')}</Button>
+        </form>
+      ) : null}
+      {pending ? <p className="auth-hint auth-status" role="status">{t('state.retrying')}</p> : null}
+      {!pending && message ? <div className="invite-notice"><Notice tone={state.outcome === 'accepted' ? 'success' : 'warning'} role="status">{message}</Notice></div> : null}
+    </div>
+  );
+}
+
 /** Why a Job ended or waits, and how far it got, in one list: an attempt of the Job, with the word of its state and the reason behind it. */
 function AttemptRow({attempt}: {attempt: AttemptView}) {
   const {t} = useI18n();
@@ -62,8 +130,8 @@ function AttemptRow({attempt}: {attempt: AttemptView}) {
 /**
  * A Job in full (J-02): what it is and the Project it is for, its state as a word with a shape of its own and the reason behind it, the stage it is at, how far it has come, what
  * it costs, and, when it failed or was stopped, what happened in the five things UX-DR19 asks for (the stage it stopped at, the known cause, what was kept, what it cost when
- * known, and what to do next). The six variants are waiting, running, completed, failed, cancelled and a result that was rejected because the Project changed. Nothing here
- * implies a retry: a failed Job stays failed, and the page says so.
+ * known, and what to do next). The six variants are waiting, running, completed, failed, cancelled and a result that was rejected because the Project changed. A retry is always
+ * an explicit action tied to the latest failed attempt; the page never retries by itself.
  *
  * While the Job is open the page asks for itself again every 10 seconds (not while the tab is hidden), says so, and has a button for it; a change in its state, stage or reason is
  * announced politely. Cancel (while the Job is open) opens a confirmation first.
@@ -105,6 +173,7 @@ export function JobDetailView({job}: {job: JobDetail}) {
         </div>
         <div className="job-actions">
           <JobRefresh active={active} pending={pending} onRefresh={refresh}/>
+          <JobRetryControl jobId={job.jobId} expectedNumber={highest.number} canRetry={job.canRetry}/>
           {job.canCancel ? <Button variant="danger" icon="close" onClick={() => setCancelling(true)}>{t('job.cancel.button')}</Button> : null}
         </div>
       </div>

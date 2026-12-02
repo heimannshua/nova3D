@@ -449,18 +449,19 @@ describe('moveAttempt', () => {
 });
 
 describe('requestRetry', () => {
-  const input = {commandId: COMMAND, jobId: JOB, expectedNumber: 1, inputDigest: DIGEST};
+  const input = {commandId: COMMAND, jobId: JOB, expectedNumber: 1};
   const retried = (patch: Record<string, unknown> = {}) =>
     attemptFields({outcome: 'created', attempt_id: ATTEMPT_TWO, attempt_number: 2, state: 'waiting', stage: 'retry', reason: 'awaiting_reconciliation', ...patch});
 
-  it('sends the Job, the number the person saw and the digest, and reads the new attempt with its derived reason', async () => {
+  it('sends only the Job, expected number and command, without a client digest', async () => {
     const {sent, options} = fake(retried());
     expect(await requestRetry(operation, input, options)).toEqual({
       outcome: 'created',
       jobId: JOB,
       attempt: {id: ATTEMPT_TWO, number: 2, state: 'waiting', stage: 'retry', reason: 'awaiting_reconciliation'},
     });
-    expect(sent[0]).toMatchObject({name: 'request_retry', body: {p_account_id: ACCOUNT, p_epoch: 3, p_command_id: COMMAND, p_job_id: JOB, p_expected_number: 1, p_input_digest: DIGEST}});
+    expect(sent[0]).toMatchObject({name: 'request_retry', body: {p_account_id: ACCOUNT, p_epoch: 3, p_command_id: COMMAND, p_job_id: JOB, p_expected_number: 1}});
+    expect(sent[0].body).not.toHaveProperty('p_input_digest');
   });
 
   it('reads a retry whose earlier charge is reconciled as awaiting_dispatch', async () => {
@@ -491,8 +492,6 @@ describe('requestRetry', () => {
     ['a number that is not whole', {expectedNumber: 1.5}],
     ['number 0', {expectedNumber: 0}],
     ['a negative number', {expectedNumber: -2}],
-    ['a short digest', {inputDigest: 'abc'}],
-    ['an upper-case digest', {inputDigest: DIGEST.toUpperCase()}],
     ['a Job that is not an ID', {jobId: 'nope'}],
   ])('refuses %s before asking', async (_label, patch) => {
     const {fetch, options} = fake({});

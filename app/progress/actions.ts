@@ -8,6 +8,7 @@ import {withActiveAccount} from '@/lib/auth';
 import {operationOf} from '@/lib/authority';
 import {withinBudget} from '@/lib/deadline';
 import {cancelJob} from '@/lib/job-commands';
+import {requestRetry} from '@/lib/job-records';
 import {commandIdOf, jobIdOf, type JobCancelState} from '@/lib/job-view';
 
 // Cancel a Job (Story 2.7: J-02): the only command a Job screen sends. It is a Server Action behind `withActiveAccount`, which asks for the live authorization itself, every time,
@@ -73,6 +74,61 @@ export async function cancelJobAction(_previous: JobCancelState, formData: FormD
         return {outcome: 'gone'};
       default:
         // The database no longer gives this request authority (it ended between the gate and the write): nothing changed, and Home lets the gate say where this person now belongs.
+        return redirect(homePath);
+    }
+  });
+}
+
+type RetryJobActionState =
+  | {outcome: 'idle'}
+  | {outcome: 'accepted'; replayed: boolean}
+  | {outcome: 'stale' | 'not_retryable' | 'reused' | 'gone' | 'invalid'}
+  | {outcome: 'unavailable'; unknown: boolean};
+
+const retryNothingHappened: RetryJobActionState = {outcome: 'unavailable', unknown: false};
+
+function retryFailed(error: unknown): RetryJobActionState {
+  console.error('The Job retry failed.', describe(error));
+  const certain = error instanceof AccountsConfigError || (error instanceof AccountsUnavailableError && !error.outcomeUnknown);
+  if (!certain) refresh();
+  return {outcome: 'unavailable', unknown: !certain};
+}
+
+/** Makes one explicit retry request for the signed-in Account; the records RPC uses the digest stored on the latest failed attempt. */
+export async function retryJobAction(_previous: RetryJobActionState, formData: FormData): Promise<RetryJobActionState> {
+  return withActiveAccount<RetryJobActionState>({unavailable: retryNothingHappened}, async ({access, budget}) => {
+    const jobId = jobIdOf(formData.get('jobId'));
+    const commandId = commandIdOf(formData.get('commandId'));
+    const rawNumber = formData.get('expectedNumber');
+    const expectedNumber = typeof rawNumber === 'string' && /^[1-9]\d*$/.test(rawNumber) ? Number(rawNumber) : NaN;
+    if (!jobId || !commandId || !Number.isSafeInteger(expectedNumber)) return {outcome: 'invalid'};
+
+    let receipt: Awaited<ReturnType<typeof requestRetry>>;
+    try {
+      receipt = await withinBudget(budget, (timeoutMs) =>
+        requestRetry(operationOf(access.account), {commandId, jobId, expectedNumber}, {timeoutMs}),
+      );
+    } catch (error) {
+      return retryFailed(error);
+    }
+
+    switch (receipt.outcome) {
+      case 'created':
+      case 'replayed':
+        refresh();
+        return {outcome: 'accepted', replayed: receipt.outcome === 'replayed'};
+      case 'stale':
+        refresh();
+        return {outcome: 'stale'};
+      case 'not_retryable':
+        refresh();
+        return {outcome: 'not_retryable'};
+      case 'reused':
+        return {outcome: 'reused'};
+      case 'unavailable':
+        refresh();
+        return {outcome: 'gone'};
+      default:
         return redirect(homePath);
     }
   });
