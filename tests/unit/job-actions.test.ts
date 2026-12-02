@@ -37,6 +37,7 @@ vi.mock('@/lib/job-commands', async (importOriginal) => ({...(await importOrigin
 vi.mock('@/lib/job-records', async (importOriginal) => ({...(await importOriginal<typeof import('@/lib/job-records')>()), requestRetry: mocks.requestRetry}));
 
 import {cancelJobAction, retryJobAction} from '@/app/progress/actions';
+import {retryOutcomeMessage} from '@/components/jobs/job-detail';
 import {AccountsConfigError, AccountsUnavailableError} from '@/lib/accounts';
 import {jobCancelIdle} from '@/lib/job-view';
 import {sessionReader} from '../support/access-token';
@@ -241,6 +242,10 @@ describe('an outage during the cancellation', () => {
 });
 
 describe('retrying a failed Job', () => {
+  it('shows visible feedback when the retry action reports that the Job is gone', () => {
+    expect(retryOutcomeMessage({outcome: 'gone'}, 'en')).toMatch(/no longer available/i);
+  });
+
   it('derives Account authority from the verified session and submits only the Job, expected attempt, and command before refreshing', async () => {
     expect(await retry({...retryValid, accountId: OTHER_ACCOUNT, epoch: '99', inputDigest: 'a'.repeat(64)})).toEqual({outcome: 'accepted', replayed: false});
     expect(order).toEqual(['authorizeSession', 'requestRetry', 'refresh']);

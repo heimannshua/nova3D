@@ -42,6 +42,11 @@ function When({value, empty}: {value: string | null; empty: string}) {
 
 type RetryState = Awaited<ReturnType<typeof retryJobAction>>;
 
+export function retryOutcomeMessage(state: RetryState, locale: string): string | null {
+  if (state.outcome !== 'gone') return null;
+  return locale === 'he' ? '\u05d4\u05de\u05e9\u05d9\u05de\u05d4 \u05d0\u05d9\u05e0\u05d4 \u05d6\u05de\u05d9\u05e0\u05d4 \u05e2\u05d5\u05d3.' : 'This job is no longer available.';
+}
+
 /** An explicit retry form tied to the failed attempt the person is looking at. */
 function JobRetryControl({jobId, expectedNumber, canRetry}: {jobId: string; expectedNumber: number; canRetry: boolean}) {
   const {t, locale} = useI18n();
@@ -57,7 +62,7 @@ function JobRetryControl({jobId, expectedNumber, canRetry}: {jobId: string; expe
     }
   }, {outcome: 'idle'} as RetryState);
 
-  const message = (() => {
+  const message = retryOutcomeMessage(state, locale) ?? (() => {
     switch (state.outcome) {
       case 'accepted':
         return locale === 'he' ? 'בקשת הניסיון החוזר התקבלה. מוצג המצב העדכני של המשימה.' : 'The retry request was accepted. The latest job status is shown.';
