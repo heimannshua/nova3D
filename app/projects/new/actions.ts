@@ -9,7 +9,7 @@ import {withinBudget} from '@/lib/deadline';
 import {defaultDomainRegistry} from '@/lib/domain-registry';
 import {commandIdOf, projectPath} from '@/lib/project-view';
 import {createProjectRequest} from '@/lib/projects';
-import {checkRequest, classifyPersonalization, fieldText, understand} from '@/lib/request-intake';
+import {checkRequest, classifyPersonalization, fieldText, requestModes, understand, type RequestMode} from '@/lib/request-intake';
 import type {ConfirmState, SubjectView, UnderstandState} from '@/lib/request-view';
 
 // Confirm a natural-language request (Story 2.1): the two Server Actions behind C-02 and C-06, in the pattern of the rename action
@@ -70,11 +70,19 @@ export async function confirmRequest(_previous: ConfirmState, formData: FormData
     const commandId = commandIdOf(formData.get('commandId'));
     // A form that is not shaped like the screen's: nothing to point at.
     if (!commandId) return {outcome: 'invalid', problems: []};
+    const submittedMode = formData.get('mode');
+    const mode: RequestMode | null =
+      submittedMode === null
+        ? 'evidence_text'
+        : typeof submittedMode === 'string' && requestModes.includes(submittedMode as RequestMode)
+          ? (submittedMode as RequestMode)
+          : null;
+    if (!mode) return {outcome: 'invalid', problems: []};
+
     const chosen = formData.get('subjectId');
     const check = checkRequest(
       {
-        // Picture modes are Stories 2.2 and 2.3's: a person confirms a text request here, whatever the form says.
-        mode: 'evidence_text',
+        mode,
         description: fieldText(formData.get('description')),
         subjectId: typeof chosen === 'string' && chosen !== '' ? chosen : null,
         scope: fieldText(formData.get('scope')),

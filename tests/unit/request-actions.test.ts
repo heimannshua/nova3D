@@ -186,9 +186,23 @@ describe('confirmRequest creates the Project and its first revision, and goes to
     expect(mocks.createProjectRequest.mock.calls[0][1].request.title).toBe(ALTAR.displayName);
   });
 
-  it('is always a text request: a mode in the form is not read', async () => {
-    await redirected(confirm({...confirming, mode: 'image_direct'}));
+  it('preserves the submitted evidence_text mode', async () => {
+    await redirected(confirm({...confirming, mode: 'evidence_text'}));
     expect(mocks.createProjectRequest.mock.calls[0][1].request.mode).toBe('evidence_text');
+  });
+
+  it('preserves image_direct and declines personalization because it has no surfaces', async () => {
+    await redirected(confirm({...confirming, mode: 'image_direct'}));
+    expect(mocks.createProjectRequest.mock.calls[0][1].request).toMatchObject({
+      mode: 'image_direct',
+      personalization: {wording: confirming.personalization, text: null, style: null, applied: false, reason: 'image_direct_has_no_surfaces'},
+    });
+  });
+
+  it('fails closed for an unknown submitted mode', async () => {
+    const result = await confirm({...confirming, mode: 'unknown'});
+    expect(result).toEqual({outcome: 'invalid', problems: []});
+    expect(mocks.createProjectRequest).not.toHaveBeenCalled();
   });
 
   it('sends the same command again when the person presses Confirm again: the command ID is the form\'s, not the action\'s', async () => {
