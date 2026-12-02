@@ -81,9 +81,12 @@ describe('docs/deletion-verification.md holds the order, the limits and the exce
   });
 
   it('says the ledger also keeps the opaque change events keyed by Account ID, by the names the migration really gives them, and that none holds an address, a title, a code or a token', () => {
-    const migration = read('supabase/migrations/20261013120000_tombstones_and_ledger.sql');
-    const types = [...migration.matchAll(/'type', '([a-z_]+)'/g)].map((match) => match[1]).sort();
-    expect(types).toEqual(['account_authority', 'invitation_consumed', 'invitation_revoked', 'preauthorization_consumed', 'recovery_redeemed', 'tombstone']);
+    const migrations = [
+      read('supabase/migrations/20261013120000_tombstones_and_ledger.sql'),
+      read('supabase/migrations/20261113120000_recovery_revocation_ledger_event.sql'),
+    ];
+    const types = migrations.flatMap((migration) => [...migration.matchAll(/'type', '([a-z_]+)'/g)].map((match) => match[1])).sort();
+    expect(types).toEqual(['account_authority', 'invitation_consumed', 'invitation_revoked', 'preauthorization_consumed', 'recovery_redeemed', 'recovery_revoked', 'tombstone']);
     const row = /^\| The anti-resurrection ledger .*$/m.exec(guide)?.[0] ?? '';
     expect(row, 'the anti-resurrection row').not.toBe('');
     for (const type of types) expect(row, type).toContain(`\`${type}\``);

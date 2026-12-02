@@ -1,4 +1,6 @@
 import {createHmac, randomBytes, randomUUID} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {join} from 'node:path';
 import type {Client} from 'pg';
 import {afterAll, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import {AccountsUnavailableError} from '@/lib/accounts';
@@ -22,6 +24,7 @@ import {jwtSecretOf, stackEnvironment} from '../support/stack';
 // as relayed (the one change an outbox row allows), inside the rolled-back transaction, or once for the file where the data is committed.
 
 const {db, connect, committed, inTx, addUser, addSession, attempt, rows, api} = createHarness();
+const recoveryRevocationMigration = readFileSync(join(import.meta.dirname, '../../supabase/migrations/20261113120000_recovery_revocation_ledger_event.sql'), 'utf8');
 
 let env: Record<string, string>;
 beforeAll(async () => {
@@ -875,6 +878,49 @@ describe('every committed change queues exactly one ledger event, in its own tra
       since = await lastSeq(client);
       expect((await svc(client, 'select outcome from api.redeem_recovery($1, $2, $3, $4)', [hash, admin.user.email, admin.user.id, fresh])).outcome).toBe('used');
       expect(await eventsAfter(client, since)).toEqual([]);
+    });
+  });
+
+  it('queues one opaque event when a definitive recovery-mail refusal voids a token, without duplicating on later updates', async () => {
+    await inTx(async (client) => {
+      await client.query(recoveryRevocationMigration);
+      const admin = await account(client, 'administrator');
+      const hash = codeHash();
+      const {rows: token} = await client.query(
+        `insert into identity.recovery_tokens (account_id, token_hash, issued_at, expires_at) values ($1, $2, clock_timestamp(), clock_timestamp() + interval '15 minutes') returning id`,
+        [admin.accountId, hash],
+      );
+      const since = await lastSeq(client);
+      expect((await svc(client, 'select outcome from api.void_recovery($1, true)', [hash])).outcome).toBe('voided');
+      const events = await eventsAfter(client, since);
+      expect(events).toHaveLength(1);
+      expect(events[0].event).toEqual({id: events[0].id, type: 'recovery_revoked', recovery_id: token[0].id, account_id: admin.accountId});
+      expect(JSON.stringify(events)).not.toContain(hash);
+
+      const afterRevocation = await lastSeq(client);
+      expect((await svc(client, 'select outcome from api.void_recovery($1, true)', [hash])).outcome).toBe('recorded');
+      await client.query('update identity.recovery_tokens set expires_at = expires_at + interval \'1 minute\' where id = $1', [token[0].id]);
+      expect(await eventsAfter(client, afterRevocation)).toEqual([]);
+    });
+  });
+
+  it('queues one opaque revocation event when issue_recovery replaces the outstanding token', async () => {
+    await inTx(async (client) => {
+      await client.query(recoveryRevocationMigration);
+      const admin = await account(client, 'administrator');
+      const oldHash = codeHash();
+      const newHash = codeHash();
+      const {rows: token} = await client.query(
+        `insert into identity.recovery_tokens (account_id, token_hash, issued_at, expires_at) values ($1, $2, clock_timestamp() - interval '16 minutes', clock_timestamp() + interval '1 minute') returning id`,
+        [admin.accountId, oldHash],
+      );
+      const since = await lastSeq(client);
+      expect((await svc(client, 'select outcome from api.issue_recovery($1, $2)', [newHash, admin.user.email])).outcome).toBe('issued');
+      const events = await eventsAfter(client, since);
+      expect(events).toHaveLength(1);
+      expect(events[0].event).toEqual({id: events[0].id, type: 'recovery_revoked', recovery_id: token[0].id, account_id: admin.accountId});
+      expect(JSON.stringify(events)).not.toContain(oldHash);
+      expect(JSON.stringify(events)).not.toContain(newHash);
     });
   });
 
