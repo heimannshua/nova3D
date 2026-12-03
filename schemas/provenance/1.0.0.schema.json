@@ -1,0 +1,210 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nova3d.example/schemas/provenance/1.0.0.schema.json",
+  "title": "Nova3D provenance envelope 1.0.0",
+  "description": "A closed provenance envelope whose evidence, approval, geometry, and manufacturing records point to its single header manifest.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "header",
+    "evidence",
+    "approvals",
+    "geometry",
+    "manufacturing"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0.0"
+    },
+    "header": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["envelopeId", "manifest"],
+      "properties": {
+        "envelopeId": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "manifest": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["manifestId", "digest"],
+          "properties": {
+            "manifestId": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "digest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items"],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "evidenceId",
+              "manifestRef",
+              "digest",
+              "editionId",
+              "editionVersion",
+              "licenseId",
+              "licenseUrl",
+              "attribution",
+              "sourceUrl"
+            ],
+            "properties": {
+              "evidenceId": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              "manifestRef": {
+                "const": "#/header/manifest"
+              },
+              "digest": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "editionId": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              "editionVersion": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              "licenseId": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              "licenseUrl": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^https?://\\S+$"
+              },
+              "attribution": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              "sourceUrl": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^https?://\\S+$"
+              }
+            }
+          }
+        }
+      }
+    },
+    "approvals": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items"],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["approvalId", "approverId", "manifestRef", "digest"],
+            "properties": {
+              "approvalId": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              "approverId": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              "manifestRef": {
+                "const": "#/header/manifest"
+              },
+              "digest": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            }
+          }
+        }
+      }
+    },
+    "geometry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items"],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["geometryId", "manifestRef", "digest"],
+            "properties": {
+              "geometryId": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              "manifestRef": {
+                "const": "#/header/manifest"
+              },
+              "digest": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            }
+          }
+        }
+      }
+    },
+    "manufacturing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items"],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["manufacturingId", "manifestRef", "digest"],
+            "properties": {
+              "manufacturingId": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              "manifestRef": {
+                "const": "#/header/manifest"
+              },
+              "digest": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
