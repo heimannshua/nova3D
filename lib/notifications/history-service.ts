@@ -39,6 +39,9 @@ export async function readNotificationHistory(
     if (response.status !== 'available' || !Array.isArray(response.entries)) {
       return notificationHistoryReadFailure('unknown');
     }
+    if (response.entries.length > query.pagination.limit) {
+      return notificationHistoryReadFailure('unknown');
+    }
 
     const entries = response.entries.map((entry) =>
       parseNotificationHistoryEntry(entry, (kind) => registeredKinds.has(kind)),

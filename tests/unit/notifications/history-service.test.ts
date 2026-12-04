@@ -81,6 +81,17 @@ describe('notification history reader', () => {
     );
   });
 
+  it('rejects an otherwise-valid RPC page larger than the requested limit', async () => {
+    mocks.callApi.mockResolvedValue({
+      status: 'available',
+      entries: [publicEntry, {...publicEntry, notificationId: 'event-2'}],
+    });
+
+    await expect(readNotificationHistory({accountId: 'live-account', epoch: 12}, {limit: 1})).resolves.toEqual({
+      status: 'unavailable',
+    });
+  });
+
   it('preserves unavailable without exposing RPC details', async () => {
     mocks.callApi.mockResolvedValue({status: 'unavailable', reason: 'private detail'});
     await expect(readNotificationHistoryAction({limit: 1})).resolves.toEqual({status: 'unavailable'});
