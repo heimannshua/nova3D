@@ -54,7 +54,7 @@ function BackLink({pathname}: {pathname: string}) {
 
 const notificationHistoryPageLimit = 20;
 
-const notificationTimestampPattern = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(Z|([+-])(\d{2}):(\d{2}))$/;
+const notificationTimestampPattern = /^(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?([Zz]|([+-])(\d{2}):(\d{2}))$/;
 
 /** Format a persisted RFC 3339 timestamp, falling back instead of exposing malformed input. */
 export function formatNotificationTime(createdAt: string | null | undefined, locale: string, fallback: string): string {
@@ -80,8 +80,10 @@ export function formatNotificationTime(createdAt: string | null | undefined, loc
     offsetHour > 23 || offsetMinute > 59
   ) return fallback;
 
+  // Match the notification panel's profile: leap-second spellings (second 60) use the fallback.
+  // Normalize RFC 3339's case-insensitive separators for Date.parse, which expects uppercase T/Z.
   // Date.parse only preserves millisecond precision; RFC 3339 permits longer fractions.
-  const parseableTimestamp = createdAt.replace(/(\.\d{3})\d+(?=(?:Z|[+-]\d{2}:\d{2})$)/, '$1');
+  const parseableTimestamp = createdAt.replace('t', 'T').replace(/[z]$/i, 'Z').replace(/(\.\d{3})\d+(?=(?:Z|[+-]\d{2}:\d{2})$)/, '$1');
   const instant = Date.parse(parseableTimestamp);
   if (!Number.isFinite(instant)) return fallback;
 

@@ -49,6 +49,23 @@ describe('notification timestamp formatting', () => {
     expect(formatNotificationTime(timestamp, locale, fallback)).toBe(expected);
   });
 
+  it.each(locales)('formats RFC 3339 timestamps with lowercase t and z in %s', (locale) => {
+    const fallback = createTranslator(locale)('notifications.time.earlier');
+    const timestamps = ['2026-12-04t10:15:30Z', '2026-12-04T10:15:30z', '2026-12-04t10:15:30z'];
+    const expected = new Intl.DateTimeFormat(locale, {dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC'}).format(new Date('2026-12-04T10:15:30Z'));
+
+    for (const timestamp of timestamps) {
+      expect(formatNotificationTime(timestamp, locale, fallback)).toBe(expected);
+    }
+  });
+
+  it.each(locales)('uses Earlier for second 60 under the supported timestamp profile in %s', (locale) => {
+    const fallback = createTranslator(locale)('notifications.time.earlier');
+
+    // The application profile matches the notification panel: RFC 3339 leap-second spellings use fallback.
+    expect(formatNotificationTime('2016-12-31T23:59:60Z', locale, fallback)).toBe(fallback);
+  });
+
   it.each(locales)('uses the localized fallback for blank and invalid timestamps in %s', (locale) => {
     const fallback = createTranslator(locale)('notifications.time.earlier');
     const invalidTimestamps = [
