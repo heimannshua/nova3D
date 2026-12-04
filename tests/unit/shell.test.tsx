@@ -37,8 +37,36 @@ import {I18nProvider} from '@/lib/i18n/react';
 import {fixtureRows} from '@/lib/project-fixtures';
 import {stageDefinition} from '@/lib/project-stage';
 import type {Preferences} from '@/lib/preferences';
-import {NotificationsMenu, requestNotificationHistoryFirstPage} from '@/components/shell/shell';
+import {formatNotificationTime, NotificationsMenu, requestNotificationHistoryFirstPage} from '@/components/shell/shell';
 import type {NotificationHistoryResult} from '@/lib/notifications/history-reader-contract';
+
+describe('notification timestamp formatting', () => {
+  it.each(locales)('formats valid timezone-qualified timestamps in %s', (locale) => {
+    const fallback = createTranslator(locale)('notifications.time.earlier');
+    const timestamp = '2026-12-04T10:15:30+02:00';
+    const expected = new Intl.DateTimeFormat(locale, {dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC'}).format(new Date(timestamp));
+
+    expect(formatNotificationTime(timestamp, locale, fallback)).toBe(expected);
+  });
+
+  it.each(locales)('uses the localized fallback for blank and invalid timestamps in %s', (locale) => {
+    const fallback = createTranslator(locale)('notifications.time.earlier');
+    const invalidTimestamps = [
+      '',
+      '   ',
+      'not-a-date',
+      '2026-02-30T10:15:30Z',
+      '2026-12-04T10:15:30',
+      '2026-12-04T10:15:30+25:00',
+      '2026-12-04T10:15:30+02:60',
+    ];
+
+    for (const timestamp of invalidTimestamps) {
+      expect(formatNotificationTime(timestamp, locale, fallback)).toBe(fallback);
+      expect(formatNotificationTime(timestamp, locale, fallback)).not.toBe(timestamp);
+    }
+  });
+});
 
 const notificationAction = vi.hoisted(() => vi.fn());
 vi.mock('@/app/notifications/actions', () => ({readNotificationHistoryAction: notificationAction}));

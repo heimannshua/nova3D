@@ -54,6 +54,44 @@ function BackLink({pathname}: {pathname: string}) {
 
 const notificationHistoryPageLimit = 20;
 
+const notificationTimestampPattern = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(Z|([+-])(\d{2}):(\d{2}))$/;
+
+/** Format a persisted RFC 3339 timestamp, falling back instead of exposing malformed input. */
+export function formatNotificationTime(createdAt: string | null | undefined, locale: string, fallback: string): string {
+  if (typeof createdAt !== 'string') return fallback;
+
+  const match = notificationTimestampPattern.exec(createdAt);
+  if (!match) return fallback;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = Number(match[6]);
+  const offsetHour = Number(match[10] ?? 0);
+  const offsetMinute = Number(match[11] ?? 0);
+  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const daysInMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+  if (
+    month < 1 || month > 12 || day < 1 || day > daysInMonth[month - 1] ||
+    hour > 23 || minute > 59 || second > 59 ||
+    offsetHour > 23 || offsetMinute > 59
+  ) return fallback;
+
+  // Date.parse only preserves millisecond precision; RFC 3339 permits longer fractions.
+  const parseableTimestamp = createdAt.replace(/(\.\d{3})\d+(?=(?:Z|[+-]\d{2}:\d{2})$)/, '$1');
+  const instant = Date.parse(parseableTimestamp);
+  if (!Number.isFinite(instant)) return fallback;
+
+  try {
+    return new Intl.DateTimeFormat(locale, {dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC'}).format(instant);
+  } catch {
+    return fallback;
+  }
+}
+
 /** Load the first bounded page; recipient identity is always resolved by the server action. */
 export function requestNotificationHistoryFirstPage() {
   return readNotificationHistoryAction({limit: notificationHistoryPageLimit});
@@ -274,10 +312,7 @@ export function Shell({children, accountAddress = null, pathname: pathnameOverri
                     read: t('notifications.read'),
                     unread: t('notifications.unread'),
                     kind: (kind: RegisteredNotificationKind) => t(kind === 'job.completed' ? 'notifications.kind.completed' : 'notifications.kind.failed'),
-                    time: (createdAt: string) => {
-                      const date = new Date(createdAt);
-                      return Number.isNaN(date.getTime()) ? createdAt : new Intl.DateTimeFormat(locale, {dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC'}).format(date);
-                    },
+                    time: (createdAt: string) => formatNotificationTime(createdAt, locale, t('notifications.time.earlier')),
                   }}
                 />
                 <Link href="/settings" className="icon-btn" aria-label={t('nav.settings')} aria-current={isCurrent(pathname, '/settings') ? 'page' : undefined}>
