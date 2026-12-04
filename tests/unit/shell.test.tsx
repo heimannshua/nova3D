@@ -575,7 +575,7 @@ describe('error and not-found pages use the shared patterns, in the interface la
 
 describe('viewport', () => {
   it('lets the page use the whole screen and leaves zoom alone', () => {
-    expect(viewport).toEqual({viewportFit: 'cover'});
+    expect(viewport).toEqual({themeColor: '#4f46e5', viewportFit: 'cover'});
     expect(viewport).not.toHaveProperty('maximumScale');
     expect(viewport).not.toHaveProperty('userScalable');
   });
