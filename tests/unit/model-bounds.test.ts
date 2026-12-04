@@ -1,4 +1,4 @@
-import {describe, expect, it} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {validateModelBounds, type ModelBounds} from '../../packages/contracts/model-bounds';
 
 const identity = {
@@ -78,6 +78,45 @@ describe('validateModelBounds', () => {
     expect(validateModelBounds(value, identity).ok).toBe(true);
     value.bounds.x.max = rational('900719925474099300000');
     expect(validateModelBounds(value, identity).ok).toBe(false);
+  });
+
+  it.each([
+    ['numerator', '1'.repeat(128), '2'.repeat(128), '1'],
+    ['denominator', '1', '2', '9'.repeat(128)],
+  ])('accepts a 128-character %s through normal rational validation', (_field, minNumerator, maxNumerator, denominator) => {
+    const value = good() as unknown as Record<string, any>;
+    value.bounds.x.min = rational(minNumerator, denominator);
+    value.bounds.x.max = rational(maxNumerator, denominator);
+    expect(validateModelBounds(value, identity).ok).toBe(true);
+  });
+
+  it.each([
+    ['numerator', '7'.repeat(129)],
+    ['denominator', '9'.repeat(129)],
+  ])('rejects a 129-character %s before BigInt parsing', (field, oversized) => {
+    const value = good() as unknown as Record<string, any>;
+    value.bounds.x.min = field === 'numerator' ? rational(oversized) : rational('1', oversized);
+    const bigintSpy = vi.spyOn(globalThis, 'BigInt');
+    try {
+      expect(validateModelBounds(value, identity).ok).toBe(false);
+      expect(bigintSpy).not.toHaveBeenCalledWith(oversized);
+    } finally {
+      bigintSpy.mockRestore();
+    }
+  });
+
+  it.each(['numerator', 'denominator'] as const)('rejects much longer canonical %s text without BigInt parsing', (field) => {
+    const oversized = '8'.repeat(10_000);
+    const value = good() as unknown as Record<string, any>;
+    value.bounds.x.min = field === 'numerator' ? rational(oversized) : rational('1', oversized);
+    const bigintSpy = vi.spyOn(globalThis, 'BigInt');
+    try {
+      expect(() => validateModelBounds(value, identity)).not.toThrow();
+      expect(validateModelBounds(value, identity).ok).toBe(false);
+      expect(bigintSpy).not.toHaveBeenCalledWith(oversized);
+    } finally {
+      bigintSpy.mockRestore();
+    }
   });
 
   it.each([

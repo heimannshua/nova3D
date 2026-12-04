@@ -35,6 +35,7 @@ const one = BigInt(1);
 const axes = ['x', 'y', 'z'] as const;
 const frame = 'right-handed-z-up-default-print';
 const digestPattern = /^[0-9a-f]{64}$/;
+const MAX_RATIONAL_TEXT_LENGTH = 128;
 const numeratorPattern = /^(?:0|[1-9][0-9]*|-[1-9][0-9]*)$/;
 const denominatorPattern = /^[1-9][0-9]*$/;
 
@@ -70,11 +71,11 @@ function readRational(value: unknown, path: string, problems: string[]): {numera
   }
   const numerator = value.numerator;
   const denominator = value.denominator;
-  if (typeof numerator !== 'string' || !numeratorPattern.test(numerator)) {
+  if (typeof numerator !== 'string' || numerator.length > MAX_RATIONAL_TEXT_LENGTH || !numeratorPattern.test(numerator)) {
     problems.push(`${path}.numerator must be a canonical integer string`);
     return null;
   }
-  if (typeof denominator !== 'string' || !denominatorPattern.test(denominator)) {
+  if (typeof denominator !== 'string' || denominator.length > MAX_RATIONAL_TEXT_LENGTH || !denominatorPattern.test(denominator)) {
     problems.push(`${path}.denominator must be a canonical positive integer string`);
     return null;
   }
