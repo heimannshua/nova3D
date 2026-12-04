@@ -1,4 +1,3 @@
-import {isDeepStrictEqual} from 'node:util';
 import {
   validateManufacturingLineageRecord,
   type ManufacturingLineageRecord,
@@ -31,7 +30,7 @@ export type ManufacturingLineagePinExpectedIdentity = ModelBoundsIdentity & {
 
 export type ManufacturingLineagePinResult =
   | {readonly ok: true; readonly outcome: 'created' | 'replayed'}
-  | {readonly ok: false; readonly reason: 'invalid_input' | 'identity_mismatch' | 'conflict'};
+  | {readonly ok: false; readonly reason: 'invalid_input' | 'identity_mismatch' | 'conflict' | 'persistence_rejected'};
 
 type QueryClient = {
   query(text: string, values?: unknown[]): Promise<{rows: Record<string, unknown>[]}>;
@@ -132,11 +131,9 @@ function validateInput(input: {
   }
 }
 
-const insertPinSql = `insert into manufacturing.lineage_root_pins
-  (project_id, lineage_id, root_model_version_id, profile_snapshot, fit_result, model_bounds, full_regeneration_slot_id)
-  values ($1, $2, $3, $4::jsonb, $5::jsonb, $6::jsonb, $7)
-  on conflict do nothing
-  returning project_id`;
+const persistPinSql = `select api.persist_manufacturing_lineage_root_pin(
+  $1::text, $2::text, $3::text, $4::jsonb, $5::jsonb, $6::jsonb, $7::text
+) as outcome`;
 
 /** Persist an already-resolved immutable root pin. This adapter does no lookup, authorization, or identity resolution. */
 export async function persistManufacturingLineageRootPin(
@@ -151,29 +148,22 @@ export async function persistManufacturingLineageRootPin(
   if (!validation.ok) return validation;
 
   const {pin, bounds} = validation.value;
-  const inserted = await client.query(insertPinSql, [
-    pin.projectId,
-    pin.lineageId,
-    pin.rootModelVersionId,
-    JSON.stringify(pin.profileSnapshot),
-    JSON.stringify(pin.fitResult),
-    JSON.stringify(bounds),
-    pin.fullRegenerationSlotId,
-  ]);
-  if (inserted.rows.length > 0) return {ok: true, outcome: 'created'};
-
-  const existing = await client.query(`select root_model_version_id, profile_snapshot, fit_result, model_bounds,
-      full_regeneration_slot_id
-    from manufacturing.lineage_root_pins where project_id = $1 and lineage_id = $2`, [pin.projectId, pin.lineageId]);
-  const row = existing.rows[0];
-  if (
-    row
-    && row.root_model_version_id === pin.rootModelVersionId
-    && isDeepStrictEqual(row.profile_snapshot, pin.profileSnapshot)
-    && isDeepStrictEqual(row.fit_result, pin.fitResult)
-    && isDeepStrictEqual(row.model_bounds, bounds)
-    && row.full_regeneration_slot_id === pin.fullRegenerationSlotId
-  ) return {ok: true, outcome: 'replayed'};
-
-  return {ok: false, reason: 'conflict'};
+  try {
+    const result = await client.query(persistPinSql, [
+      pin.projectId,
+      pin.lineageId,
+      pin.rootModelVersionId,
+      JSON.stringify(pin.profileSnapshot),
+      JSON.stringify(pin.fitResult),
+      JSON.stringify(bounds),
+      pin.fullRegenerationSlotId,
+    ]);
+    const outcome = result.rows[0]?.outcome;
+    if (outcome === 'created' || outcome === 'replayed') return {ok: true, outcome};
+    if (outcome === 'conflict') return {ok: false, reason: 'conflict'};
+    return {ok: false, reason: 'persistence_rejected'};
+  } catch (error) {
+    if ((error as {code?: unknown})?.code === '22023') return {ok: false, reason: 'invalid_input'};
+    return {ok: false, reason: 'persistence_rejected'};
+  }
 }

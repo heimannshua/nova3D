@@ -76,6 +76,16 @@ async function createPin(client: Client, pin = rootPin(), bounds = modelBounds()
   return persistManufacturingLineageRootPin(client, {pin, bounds, expected: expectedIdentity});
 }
 
+async function asDatabaseOwner<T>(work: () => Promise<T>): Promise<T> {
+  const client = requireDatabase((reason) => { throw new Error(reason); });
+  await client.query('reset role');
+  try {
+    return await work();
+  } finally {
+    await client.query('set local role service_role');
+  }
+}
+
 describe('manufacturing lineage root-pin rational bounds', () => {
   it('accepts canonical bounds rationals at the 128-character limit', async () => {
     const bounds = structuredClone(modelBounds());
@@ -84,7 +94,7 @@ describe('manufacturing lineage root-pin rational bounds', () => {
     const client = {
       async query(sql: string) {
         calls.push(sql);
-        return {rows: [{project_id: expectedIdentity.projectId}]};
+        return {rows: [{outcome: 'created'}]};
       },
     };
 
@@ -92,6 +102,8 @@ describe('manufacturing lineage root-pin rational bounds', () => {
 
     expect(result).toMatchObject({ok: true, outcome: 'created'});
     expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain('api.persist_manufacturing_lineage_root_pin');
+    expect(calls[0]).not.toContain('manufacturing.lineage_root_pins');
   });
 
   it.each([
@@ -117,6 +129,25 @@ describe('manufacturing lineage root-pin rational bounds', () => {
 
     expect(result).toMatchObject({ok: false, reason: 'invalid_input'});
     expect(queries).toBe(0);
+  });
+
+  it.each([
+    ['invalid input', '22023', 'invalid_input'],
+    ['privilege rejection', '42501', 'persistence_rejected'],
+  ] as const)('maps a %s from the persistence RPC without exposing database details', async (_label, code, reason) => {
+    const client = {
+      async query() {
+        throw Object.assign(new Error('database detail must stay private'), {code});
+      },
+    };
+
+    const result = await persistManufacturingLineageRootPin(client, {
+      pin: rootPin(),
+      bounds: modelBounds(),
+      expected: expectedIdentity,
+    });
+
+    expect(result).toEqual({ok: false, reason});
   });
 });
 
@@ -167,7 +198,10 @@ describe('manufacturing lineage root-pin migration on disposable local Postgres'
   });
 
   beforeEach(async () => {
-    if (database) await database.query('begin');
+    if (database) {
+      await database.query('begin');
+      await database.query('set local role service_role');
+    }
   });
 
   afterEach(async () => {
@@ -190,10 +224,10 @@ describe('manufacturing lineage root-pin migration on disposable local Postgres'
     const result = await createPin(client);
 
     expect(result).toMatchObject({ok: true, outcome: 'created'});
-    const rows = await client.query(`select project_id, lineage_id, root_model_version_id, profile_snapshot,
+    const rows = await asDatabaseOwner(() => client.query(`select project_id, lineage_id, root_model_version_id, profile_snapshot,
       fit_result, model_bounds, full_regeneration_slot_id
       from manufacturing.lineage_root_pins where project_id = $1 and lineage_id = $2`,
-    [expectedIdentity.projectId, 'lineage-opaque-01']);
+    [expectedIdentity.projectId, 'lineage-opaque-01']));
     expect(rows.rows).toEqual([{
       project_id: expectedIdentity.projectId,
       lineage_id: 'lineage-opaque-01',
@@ -209,7 +243,7 @@ describe('manufacturing lineage root-pin migration on disposable local Postgres'
     const client = requireDatabase(skip);
     expect(await createPin(client)).toMatchObject({ok: true, outcome: 'created'});
     expect(await createPin(client)).toMatchObject({ok: true, outcome: 'replayed'});
-    const result = await client.query('select count(*)::int as count from manufacturing.lineage_root_pins');
+    const result = await asDatabaseOwner(() => client.query('select count(*)::int as count from manufacturing.lineage_root_pins'));
     expect(result.rows).toEqual([{count: 1}]);
   });
 
@@ -219,7 +253,7 @@ describe('manufacturing lineage root-pin migration on disposable local Postgres'
     const conflicting = rootPin({profileSnapshot: {...profileSnapshot(), material: 'different material'}});
 
     expect(await createPin(client, conflicting)).toMatchObject({ok: false, reason: 'conflict'});
-    const result = await client.query('select profile_snapshot from manufacturing.lineage_root_pins');
+    const result = await asDatabaseOwner(() => client.query('select profile_snapshot from manufacturing.lineage_root_pins'));
     expect(result.rows).toEqual([{profile_snapshot: profileSnapshot()}]);
   });
 
@@ -254,13 +288,12 @@ describe('manufacturing lineage root-pin migration on disposable local Postgres'
     });
 
     expect(result).toMatchObject({ok: false, reason: 'identity_mismatch'});
-    const rows = await client.query('select count(*)::int as count from manufacturing.lineage_root_pins');
+    const rows = await asDatabaseOwner(() => client.query('select count(*)::int as count from manufacturing.lineage_root_pins'));
     expect(rows.rows).toEqual([{count: 0}]);
   });
 
-  it('denies update, delete, and truncate so a stored root pin is immutable', async ({skip}) => {
+  it('allows the service-role writer through the RPC and denies direct table SELECT and INSERT', async ({skip}) => {
     const client = requireDatabase(skip);
-    expect(await createPin(client)).toMatchObject({ok: true, outcome: 'created'});
     const reject = async (sql: string, values: unknown[] = []) => {
       await client.query('savepoint expected_rejection');
       let actualCode: string | undefined;
@@ -271,7 +304,102 @@ describe('manufacturing lineage root-pin migration on disposable local Postgres'
       }
       await client.query('rollback to savepoint expected_rejection');
       await client.query('release savepoint expected_rejection');
-      expect(actualCode).toBe('55000');
+      expect(actualCode).toBe('42501');
+    };
+
+    await reject('select project_id from manufacturing.lineage_root_pins');
+    await reject(`insert into manufacturing.lineage_root_pins
+      (project_id, lineage_id, root_model_version_id, profile_snapshot, fit_result, model_bounds, full_regeneration_slot_id)
+      values ($1, $2, $3, '{}'::jsonb, '{}'::jsonb, '{}'::jsonb, $4)`,
+    [expectedIdentity.projectId, 'direct-insert', expectedIdentity.modelVersionId, 'direct-slot']);
+
+    expect(await createPin(client)).toMatchObject({ok: true, outcome: 'created'});
+    const rows = await asDatabaseOwner(() => client.query('select count(*)::int as count from manufacturing.lineage_root_pins'));
+    expect(rows.rows).toEqual([{count: 1}]);
+  });
+
+  it('grants RPC execution only to service_role', async ({skip}) => {
+    requireDatabase(skip);
+    const privileges = await asDatabaseOwner(() => database!.query(`
+      select
+        pg_catalog.has_function_privilege('service_role',
+          'api.persist_manufacturing_lineage_root_pin(text,text,text,jsonb,jsonb,jsonb,text)'::pg_catalog.regprocedure,
+          'EXECUTE') as service_role_can_execute,
+        pg_catalog.has_function_privilege('anon',
+          'api.persist_manufacturing_lineage_root_pin(text,text,text,jsonb,jsonb,jsonb,text)'::pg_catalog.regprocedure,
+          'EXECUTE') as anon_can_execute,
+        pg_catalog.has_function_privilege('authenticated',
+          'api.persist_manufacturing_lineage_root_pin(text,text,text,jsonb,jsonb,jsonb,text)'::pg_catalog.regprocedure,
+          'EXECUTE') as authenticated_can_execute,
+        p.prosecdef as is_security_definer,
+        p.proconfig as function_settings,
+        pg_catalog.pg_get_userbyid(p.proowner) as function_owner,
+        (select count(*)::int from pg_catalog.pg_policies
+          where schemaname = 'manufacturing' and tablename = 'lineage_root_pins') as client_policy_count,
+        (select c.relrowsecurity from pg_catalog.pg_class c
+          join pg_catalog.pg_namespace table_schema on table_schema.oid = c.relnamespace
+          where table_schema.nspname = 'manufacturing' and c.relname = 'lineage_root_pins') as row_level_security_enabled
+      from pg_catalog.pg_proc p
+      join pg_catalog.pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'api' and p.proname = 'persist_manufacturing_lineage_root_pin'
+    `));
+
+    expect(privileges.rows).toEqual([{
+      service_role_can_execute: true,
+      anon_can_execute: false,
+      authenticated_can_execute: false,
+      is_security_definer: true,
+      function_settings: ['search_path=""'],
+      function_owner: 'postgres',
+      client_policy_count: 0,
+      row_level_security_enabled: true,
+    }]);
+  });
+
+  it('rejects malformed RPC input with the specified SQLSTATE and message', async ({skip}) => {
+    const client = requireDatabase(skip);
+    await client.query('savepoint invalid_rpc_input');
+    let actualCode: string | undefined;
+    let actualMessage: string | undefined;
+    try {
+      await client.query(`select api.persist_manufacturing_lineage_root_pin(
+        $1::text, $2::text, $3::text, $4::jsonb, $5::jsonb, $6::jsonb, $7::text
+      )`, [
+        expectedIdentity.projectId,
+        'lineage-invalid-01',
+        expectedIdentity.modelVersionId,
+        '{}',
+        JSON.stringify(rootPin().fitResult),
+        JSON.stringify(modelBounds()),
+        'slot-invalid-01',
+      ]);
+    } catch (error) {
+      actualCode = (error as {code?: string}).code;
+      actualMessage = (error as {message?: string}).message;
+    }
+    await client.query('rollback to savepoint invalid_rpc_input');
+    await client.query('release savepoint invalid_rpc_input');
+
+    expect(actualCode).toBe('22023');
+    expect(actualMessage).toBe('invalid_lineage_root_pin');
+  });
+
+  it('denies update, delete, and truncate so a stored root pin is immutable', async ({skip}) => {
+    const client = requireDatabase(skip);
+    expect(await createPin(client)).toMatchObject({ok: true, outcome: 'created'});
+    const reject = async (sql: string, values: unknown[] = []) => {
+      await asDatabaseOwner(async () => {
+        await client.query('savepoint expected_rejection');
+        let actualCode: string | undefined;
+        try {
+          await client.query(sql, values);
+        } catch (error) {
+          actualCode = (error as {code?: string}).code;
+        }
+        await client.query('rollback to savepoint expected_rejection');
+        await client.query('release savepoint expected_rejection');
+        expect(actualCode).toBe('55000');
+      });
     };
 
     await reject('update manufacturing.lineage_root_pins set lineage_id = $2 where project_id = $1', [expectedIdentity.projectId, 'rewritten']);
