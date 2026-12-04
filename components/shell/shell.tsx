@@ -2,9 +2,12 @@
 
 import Link from 'next/link';
 import {usePathname} from 'next/navigation';
-import {useEffect, useMemo, useState, type ReactNode} from 'react';
+import {useCallback, useEffect, useMemo, useState, type ReactNode} from 'react';
 import {signOut} from '@/app/account/actions';
+import {readNotificationHistoryAction} from '@/app/notifications/actions';
+import {NotificationHistoryPanel, type NotificationHistoryPanelLabels} from '@/components/notifications/notification-history-panel';
 import {useI18n} from '@/lib/i18n/react';
+import type {NotificationHistoryResult, RegisteredNotificationKind} from '@/lib/notifications/history-reader-contract';
 import {useSessionAction} from '../use-session-action';
 import {useAnnounce} from '../ui/announcer';
 import {Button} from '../ui/button';
@@ -49,27 +52,50 @@ function BackLink({pathname}: {pathname: string}) {
   );
 }
 
-/**
- * Notifications. Nothing produces one yet (the stories that finish work for a person do), so the menu says so honestly: an empty
- * state, no count, no dot. The button's name is just "Notifications" until there is something unread to count.
- */
-function NotificationsMenu({open, onOpenChange}: {open: boolean; onOpenChange: (open: boolean) => void}) {
-  const {t} = useI18n();
+const notificationHistoryPageLimit = 20;
+
+/** Load the first bounded page; recipient identity is always resolved by the server action. */
+export function requestNotificationHistoryFirstPage() {
+  return readNotificationHistoryAction({limit: notificationHistoryPageLimit});
+}
+
+type NotificationsMenuProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  result: NotificationHistoryResult | null;
+  pending: boolean;
+  onLoad: () => void;
+  onRetry: () => void;
+  labels: NotificationHistoryPanelLabels & {loading: string; retryButton: string};
+};
+
+/** The menu is presentational; loading and the first-page action remain owned by Shell. */
+export function NotificationsMenu({open, onOpenChange, result, pending, onLoad, onRetry, labels}: NotificationsMenuProps) {
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (nextOpen && !open) onLoad();
+    onOpenChange(nextOpen);
+  };
+
+  const content = pending || result === null ? (
+    <p role="status" aria-live="polite">{labels.loading}</p>
+  ) : result.status === 'retry' ? (
+    <>
+      <p role="status">{labels.retry}</p>
+      <Button variant="secondary" type="button" onClick={onRetry}>{labels.retryButton}</Button>
+    </>
+  ) : (
+    <NotificationHistoryPanel result={result} labels={labels}/>
+  );
+
   return (
     <Popover
       icon="bell"
-      label={t('notifications.title')}
-      panelLabel={t('notifications.title')}
+      label={labels.title}
+      panelLabel={labels.title}
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={handleOpenChange}
     >
-      <div className="popover-heading">
-        <strong>{t('notifications.title')}</strong>
-      </div>
-      <div className="popover-empty">
-        <strong>{t('notifications.emptyTitle')}</strong>
-        <small>{t('notifications.emptyBody')}</small>
-      </div>
+      {content}
     </Popover>
   );
 }
@@ -146,15 +172,34 @@ export function Shell({children, accountAddress = null, pathname: pathnameOverri
   initialNoticeOpen?: boolean;
   initialAccountOpen?: boolean;
 }) {
-  const {t} = useI18n();
+  const {t, locale} = useI18n();
   const routePathname = usePathname();
   const pathname = pathnameOverride ?? routePathname ?? '/';
   // The Create dialog: closed (null), or open with a choice made already (Upload picture, when asked for) or none.
   const [create, setCreate] = useState<{choice: Intake | null} | null>(initialCreateOpen ? {choice: null} : null);
   const [noticeOpen, setNoticeOpen] = useState(initialNoticeOpen);
+  const [notificationHistory, setNotificationHistory] = useState<NotificationHistoryResult | null>(null);
+  const [notificationHistoryPending, setNotificationHistoryPending] = useState(false);
   const [accountOpen, setAccountOpen] = useState(initialAccountOpen);
   const [lastPathname, setLastPathname] = useState(pathname);
   const actions = useMemo(() => ({openCreate: () => setCreate({choice: null}), openCreatePicture: () => setCreate({choice: 'image'})}), []);
+  const loadNotificationHistory = useCallback(async () => {
+    setNotificationHistoryPending(true);
+    try {
+      setNotificationHistory(await requestNotificationHistoryFirstPage());
+    } catch {
+      setNotificationHistory({status: 'retry'});
+    } finally {
+      setNotificationHistoryPending(false);
+    }
+  }, []);
+  const changeNoticeOpen = useCallback((open: boolean) => {
+    setNoticeOpen(open);
+  }, []);
+
+  useEffect(() => {
+    if (initialNoticeOpen) void loadNotificationHistory();
+  }, [initialNoticeOpen, loadNotificationHistory]);
 
   // Menus and the Create dialog belong to the page they were opened on, so any change of path closes them:
   // a link, Back or Forward, or the address bar.
@@ -211,7 +256,30 @@ export function Shell({children, accountAddress = null, pathname: pathnameOverri
                 <Brand className="topbar-brand"/>
               </div>
               <div className="topbar-end">
-                <NotificationsMenu open={noticeOpen} onOpenChange={setNoticeOpen}/>
+                <NotificationsMenu
+                  open={noticeOpen}
+                  onOpenChange={changeNoticeOpen}
+                  result={notificationHistory}
+                  pending={notificationHistoryPending}
+                  onLoad={() => void loadNotificationHistory()}
+                  onRetry={() => void loadNotificationHistory()}
+                  labels={{
+                    title: t('notifications.title'),
+                    entries: t('notifications.entries'),
+                    empty: t('notifications.empty'),
+                    unavailable: t('notifications.unavailable'),
+                    loading: t('notifications.loading'),
+                    retry: t('notifications.retryMessage'),
+                    retryButton: t('notifications.retry'),
+                    read: t('notifications.read'),
+                    unread: t('notifications.unread'),
+                    kind: (kind: RegisteredNotificationKind) => t(kind === 'job.completed' ? 'notifications.kind.completed' : 'notifications.kind.failed'),
+                    time: (createdAt: string) => {
+                      const date = new Date(createdAt);
+                      return Number.isNaN(date.getTime()) ? createdAt : new Intl.DateTimeFormat(locale, {dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC'}).format(date);
+                    },
+                  }}
+                />
                 <Link href="/settings" className="icon-btn" aria-label={t('nav.settings')} aria-current={isCurrent(pathname, '/settings') ? 'page' : undefined}>
                   <Icon name="settings"/>
                 </Link>

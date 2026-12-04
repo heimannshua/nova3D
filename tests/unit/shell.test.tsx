@@ -37,6 +37,11 @@ import {I18nProvider} from '@/lib/i18n/react';
 import {fixtureRows} from '@/lib/project-fixtures';
 import {stageDefinition} from '@/lib/project-stage';
 import type {Preferences} from '@/lib/preferences';
+import {NotificationsMenu, requestNotificationHistoryFirstPage} from '@/components/shell/shell';
+import type {NotificationHistoryResult} from '@/lib/notifications/history-reader-contract';
+
+const notificationAction = vi.hoisted(() => vi.fn());
+vi.mock('@/app/notifications/actions', () => ({readNotificationHistoryAction: notificationAction}));
 
 function withPreferences(preferences: Partial<Preferences>, node: ReactNode, extra: Partial<PreferencesContextValue> = {}) {
   const merged = {...fallbackPreferences, ...preferences};
@@ -70,6 +75,104 @@ const labels = (markup: string) => [...markup.matchAll(/(?:aria-label|placeholde
 beforeEach(() => {
   request.cookies = {};
   request.acceptLanguage = null;
+  notificationAction.mockResolvedValue({status: 'available', entries: []});
+});
+
+describe('notification history in the shell popover', () => {
+  const notificationLabels = (locale: Locale) => {
+    const t = createTranslator(locale);
+    return {
+      title: t('notifications.title'),
+      entries: t('notifications.entries'),
+      empty: t('notifications.empty'),
+      unavailable: t('notifications.unavailable'),
+      loading: t('notifications.loading'),
+      retry: t('notifications.retry'),
+      retryMessage: t('notifications.retryMessage'),
+      retryButton: t('notifications.retry'),
+      read: t('notifications.read'),
+      unread: t('notifications.unread'),
+      kind: (kind: string) => kind === 'job.completed' ? t('notifications.kind.completed') : t('notifications.kind.failed'),
+      time: (_createdAt: string) => t('notifications.time.earlier'),
+    };
+  };
+
+  const props = (overrides: Partial<Parameters<typeof NotificationsMenu>[0]> = {}) => ({
+    open: true,
+    onOpenChange: vi.fn(),
+    result: null,
+    pending: false,
+    onLoad: requestNotificationHistoryFirstPage,
+    onRetry: vi.fn(),
+    labels: notificationLabels('en'),
+    ...overrides,
+  });
+
+  const popoverProps = (tree: ReactElement) => tree.props as {onOpenChange: (open: boolean) => void};
+  type MenuElement = ReactElement<{children?: unknown; onClick?: unknown}>;
+  const findElement = (node: unknown, predicate: (element: MenuElement) => boolean): MenuElement | undefined => {
+    if (!node || typeof node !== 'object') return undefined;
+    const element = node as MenuElement;
+    if (element.props && predicate(element)) return element;
+    const children = element.props?.children;
+    for (const child of Array.isArray(children) ? children : [children]) {
+      const found = findElement(child, predicate);
+      if (found) return found;
+    }
+    return undefined;
+  };
+
+  it('keeps the popover closed until opened and invokes only the bounded first-page action', async () => {
+    const menuProps = props({open: false});
+    const markup = renderToStaticMarkup(<NotificationsMenu {...menuProps}/>);
+    expect(markup).toContain('aria-expanded="false"');
+    expect(markup).not.toContain('role="region"');
+    popoverProps(NotificationsMenu(menuProps)).onOpenChange(true);
+    await Promise.resolve();
+    expect(menuProps.onOpenChange).toHaveBeenCalledWith(true);
+    expect(notificationAction).toHaveBeenCalledTimes(1);
+    expect(notificationAction).toHaveBeenCalledWith({limit: 20});
+  });
+
+  it('shows an accessible loading status while the first page is pending', () => {
+    const markup = renderToStaticMarkup(<NotificationsMenu {...props({pending: true})}/>);
+    expect(markup).toContain('role="region"');
+    expect(markup).toContain('role="status"');
+    expect(markup).toContain('Loading notifications');
+  });
+
+  it.each(locales)('renders empty, unavailable and available results with localized labels in %s', (locale) => {
+    const labels = notificationLabels(locale);
+    const entry: NonNullable<Extract<NotificationHistoryResult, {status: 'available'}>['entries'][number]> = {
+      notificationId: 'notification-1',
+      notificationKind: 'job.completed' as Extract<NotificationHistoryResult, {status: 'available'}>['entries'][number]['notificationKind'],
+      target: {kind: 'project', projectId: 'private-project'},
+      createdAt: '2026-12-04T08:00:00.000Z',
+      readAt: null,
+      cursor: 'private-cursor' as Extract<NotificationHistoryResult, {status: 'available'}>['entries'][number]['cursor'],
+    };
+    const cases: Array<[NotificationHistoryResult, string]> = [
+      [{status: 'available', entries: []}, labels.empty],
+      [{status: 'unavailable'}, locale === 'he' ? 'ההתראות אינן זמינות כרגע' : 'Notifications are unavailable right now'],
+      [{status: 'available', entries: [entry]}, labels.kind('job.completed')],
+    ];
+    for (const [result, expected] of cases) {
+      const markup = renderToStaticMarkup(<NotificationsMenu {...props({result, labels})}/>);
+      expect(markup).toContain(expected);
+    }
+  });
+
+  it('offers an explicit retry button and invokes the same bounded first-page action again', async () => {
+    const menuProps = props({result: {status: 'retry'}, onRetry: requestNotificationHistoryFirstPage});
+    const tree = NotificationsMenu(menuProps);
+    const retry = findElement(tree, (element) => typeof element.props.onClick === 'function' && element.props.children === 'Try again');
+    expect(renderToStaticMarkup(tree)).toContain('role="status"');
+    expect(retry).toBeDefined();
+    (retry?.props as {onClick: () => void}).onClick();
+    await Promise.resolve();
+    expect(notificationAction).toHaveBeenCalledTimes(1);
+    expect(notificationAction).toHaveBeenCalledWith({limit: 20});
+  });
 });
 
 describe('first paint: lang, dir and theme come from the server (AC-1, I/O matrix)', () => {
@@ -275,8 +378,8 @@ describe('Hebrew shell (AC-3, UX-DR5)', () => {
   it('reads in Hebrew', () => {
     expect(cases[0][1]).toContain('הפרויקטים שלי');
     expect(cases[0][1]).toContain('דלגו לתוכן הראשי');
-    // The notification menu is an honest empty state, in Hebrew.
-    expect(cases[4][1]).toContain('אין התראות חדשות');
+    // The initially open notification menu announces its pending first-page read in Hebrew.
+    expect(cases[4][1]).toContain('טוענים התראות…');
   });
 
   it('keeps a time left to right inside Hebrew text', () => {
