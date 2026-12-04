@@ -28,7 +28,20 @@ export async function consumeProvenanceEnvelope<TResult>(
     if (!isRecord(result)) return validationFailure();
 
     if (result.ok === true && isRecord(result.envelope)) {
-      envelope = result.envelope as unknown as ProvenanceEnvelope;
+      const candidate = result.envelope;
+
+      // Check the returned envelope itself; a validator result can be malformed
+      // even when its `ok` flag says true.
+      const candidateResult: unknown = validate(candidate);
+      if (
+        !isRecord(candidateResult) ||
+        candidateResult.ok !== true ||
+        candidateResult.envelope !== candidate
+      ) {
+        return validationFailure();
+      }
+
+      envelope = candidate as unknown as ProvenanceEnvelope;
     } else if (
       result.ok === false &&
       Array.isArray(result.errors) &&

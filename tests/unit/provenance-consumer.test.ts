@@ -35,6 +35,23 @@ describe('consumeProvenanceEnvelope', () => {
     expect(consume).not.toHaveBeenCalled();
   });
 
+  it('fails closed when a successful validator result contains a malformed envelope', async () => {
+    const malformedEnvelope = input;
+    let validationCalls = 0;
+    const validate = vi.fn((value: unknown) => {
+      validationCalls += 1;
+      return validationCalls === 1
+        ? ({ok: true as const, envelope: malformedEnvelope} as never)
+        : ({ok: false as const, errors: ['malformed envelope']} as never);
+    });
+    const consume = vi.fn();
+
+    expect(await consumeProvenanceEnvelope(input, validate, consume)).toMatchObject({ok: false});
+    expect(validate).toHaveBeenNthCalledWith(1, input);
+    expect(validate).toHaveBeenNthCalledWith(2, malformedEnvelope);
+    expect(consume).not.toHaveBeenCalled();
+  });
+
   it.each([
     null,
     undefined,
