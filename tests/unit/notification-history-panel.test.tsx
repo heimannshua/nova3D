@@ -43,6 +43,46 @@ const available: NotificationHistoryResult = {
 };
 
 describe('NotificationHistoryPanel', () => {
+  it('validates timestamps before formatting them or assigning dateTime', () => {
+    const renderTimestamps = (createdAtValues: string[]) => renderToStaticMarkup(
+      <NotificationHistoryPanel
+        result={{
+          status: 'available',
+          entries: createdAtValues.map((createdAt, index) => ({
+            ...available.entries[0],
+            notificationId: `timestamp-${index}`,
+            createdAt,
+          })),
+        }}
+        labels={{
+          ...labels,
+          time: (createdAt) => createdAt === '' ? 'Time unavailable' : `Formatted: ${createdAt}`,
+        }}
+      />,
+    );
+
+    const validValues = ['2024-02-29T12:34:56+05:30', '2026-12-03T19:00:00Z'];
+    const validHtml = renderTimestamps(validValues);
+    expect(validHtml).toContain(`<time dateTime="${validValues[0]}">Formatted: ${validValues[0]}</time>`);
+    expect(validHtml).toContain(`<time dateTime="${validValues[1]}">Formatted: ${validValues[1]}</time>`);
+
+    const invalidValues = [
+      '',
+      'not-a-timestamp',
+      '2026-12-03T19:00:00',
+      '2025-02-29T12:00:00Z',
+      '2025-01-01T12:00:00+24:00',
+    ];
+    const invalidHtml = renderTimestamps(invalidValues);
+    const timeTags = invalidHtml.match(/<time(?: [^>]*)?>.*?<\/time>/g) ?? [];
+
+    expect(timeTags).toHaveLength(invalidValues.length);
+    expect(timeTags.every((tag) => !tag.includes('dateTime=') && tag.includes('Time unavailable'))).toBe(true);
+    for (const invalidValue of invalidValues.slice(1)) {
+      expect(invalidHtml).not.toContain(invalidValue);
+    }
+  });
+
   it('renders the available entries with accessible names and caller-localized kind, time, and read labels only', () => {
     const html = renderToStaticMarkup(<NotificationHistoryPanel result={available} labels={labels}/>);
 
