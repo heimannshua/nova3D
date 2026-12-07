@@ -12,6 +12,20 @@ export type SourceAcquisitionHandlerDependencies = {
 
 export type SourceAcquisitionHandlerResult = {ok: boolean};
 
+function isSuccessfulExecutionResult(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) return false;
+
+  const keys = Reflect.ownKeys(value);
+  if (keys.length !== 1 || keys[0] !== 'kind') return false;
+  const descriptor = Object.getOwnPropertyDescriptor(value, 'kind');
+  return descriptor !== undefined
+    && descriptor.enumerable === true
+    && 'value' in descriptor
+    && (descriptor.value === 'created' || descriptor.value === 'duplicate');
+}
+
 function isLiveOperation(value: unknown): value is Operation {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
   const candidate = value as Record<string, unknown>;
@@ -38,8 +52,7 @@ export async function handleSourceAcquisitionCommand(
     if ((await dependencies.authorizeProject(operation, command.projectId)) !== true) return {ok: false};
     if ((await dependencies.resolveConfirmedRequest(operation, command.confirmedRequestId, command.projectId)) !== true) return {ok: false};
 
-    await dependencies.executeCommand(command, operation);
-    return {ok: true};
+    return {ok: isSuccessfulExecutionResult(await dependencies.executeCommand(command, operation))};
   } catch {
     return {ok: false};
   }

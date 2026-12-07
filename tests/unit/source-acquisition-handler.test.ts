@@ -41,7 +41,7 @@ function dependencies(overrides: Partial<SourceAcquisitionHandlerDependencies> =
       calls.push('execute');
       seen.command = actualCommand;
       seen.operation = actualOperation;
-      return {sourceText: 'private result must not escape'};
+      return {kind: 'created'};
     },
     ...overrides,
   };
@@ -137,5 +137,25 @@ describe('handleSourceAcquisitionCommand', () => {
   it('does not return details produced by execution', async () => {
     const {deps} = dependencies();
     await expect(handleSourceAcquisitionCommand(command(), deps)).resolves.toEqual({ok: true});
+  });
+
+  it.each([
+    ['created', {kind: 'created'}],
+    ['duplicate', {kind: 'duplicate'}],
+  ])('maps a %s execution outcome to generic success', async (_label, result) => {
+    const {deps} = dependencies({executeCommand: async () => result});
+    await expect(handleSourceAcquisitionCommand(command(), deps)).resolves.toEqual({ok: true});
+  });
+
+  it.each([
+    ['denied', {kind: 'denied', stage: 'rights'}],
+    ['unavailable', {kind: 'unavailable', stage: 'job'}],
+    ['invalid', {kind: 'invalid'}],
+    ['unknown', {kind: 'unexpected', provider: 'private-provider'}],
+    ['malformed success', {kind: 'created', provider: 'private-provider'}],
+    ['malformed stage', {kind: 'denied', stage: 'unknown'}],
+  ])('maps a %s execution outcome to generic failure without details', async (_label, result) => {
+    const {deps} = dependencies({executeCommand: async () => result});
+    await expect(handleSourceAcquisitionCommand(command(), deps)).resolves.toEqual({ok: false});
   });
 });
