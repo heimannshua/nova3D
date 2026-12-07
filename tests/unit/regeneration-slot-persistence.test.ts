@@ -1,6 +1,9 @@
 import {describe, expect, it, vi} from 'vitest';
 
-import {consumeRegenerationSlot} from '@/lib/manufacturing/regeneration-slot-persistence';
+import {
+  consumeRegenerationSlot,
+  type RegenerationSlotConsumptionIdentity,
+} from '@/lib/manufacturing/regeneration-slot-persistence';
 
 const identity = {
   projectId: 'project-opaque-01',
@@ -36,6 +39,34 @@ describe('consumeRegenerationSlot', () => {
     const persist = vi.fn().mockResolvedValue({outcome: 'replayed', attemptId: 'attempt-other'});
 
     await expect(consumeRegenerationSlot(identity, persist)).resolves.toEqual({outcome: 'conflict'});
+  });
+
+  it('compares a pending replay with the original attempt if the caller mutates its identity', async () => {
+    const callerIdentity = {...identity, attemptId: String(identity.attemptId)};
+    let finishPersistence!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finishPersistence = resolve;
+    });
+    let persistenceIdentity: RegenerationSlotConsumptionIdentity | undefined;
+    const persist = vi.fn(async (receivedIdentity: RegenerationSlotConsumptionIdentity) => {
+      persistenceIdentity = receivedIdentity;
+      const callbackMutatedIdentity = Reflect.set(receivedIdentity, 'attemptId', 'attempt-mutated-by-persist');
+      await pending;
+      return {
+        outcome: 'replayed',
+        attemptId: callbackMutatedIdentity ? receivedIdentity.attemptId : 'attempt-mutated-by-persist',
+      };
+    });
+
+    const result = consumeRegenerationSlot(callerIdentity, persist);
+    expect(persist).toHaveBeenCalledOnce();
+    callerIdentity.attemptId = 'attempt-mutated-during-persist';
+    finishPersistence();
+
+    await expect(result).resolves.toEqual({outcome: 'conflict'});
+    expect(persistenceIdentity).not.toBe(callerIdentity);
+    expect(Object.isFrozen(persistenceIdentity)).toBe(true);
+    expect(persistenceIdentity?.attemptId).toBe(identity.attemptId);
   });
 
   it('preserves unavailable and conflict outcomes', async () => {

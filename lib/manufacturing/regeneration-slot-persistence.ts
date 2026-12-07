@@ -52,8 +52,10 @@ export async function consumeRegenerationSlot(
   persist: (identity: RegenerationSlotConsumptionIdentity) => Promise<unknown>,
 ): Promise<RegenerationSlotConsumptionOutcome> {
   try {
-    const response = await persist(identity);
-    return mapResponse(response, identity.attemptId);
+    const originalAttemptId = identity.attemptId;
+    const persistenceIdentity = Object.freeze({...identity});
+    const response = await persist(persistenceIdentity);
+    return mapResponse(response, originalAttemptId);
   } catch {
     return {outcome: 'unavailable'};
   }
